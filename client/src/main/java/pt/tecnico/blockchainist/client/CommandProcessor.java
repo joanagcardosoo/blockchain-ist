@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 import pt.tecnico.blockchainist.client.grpc.ClientNodeService;
+import pt.tecnico.blockchainist.contract.CreateWalletRequest;
+import pt.tecnico.blockchainist.contract.CreateWalletResponse;
 
 public class CommandProcessor {
 
@@ -84,6 +86,7 @@ public class CommandProcessor {
 
                     case EXIT:
                         exit = true;
+                        //channel shutdown?
                         break;
 
                     default:
@@ -109,7 +112,14 @@ public class CommandProcessor {
         Integer nodeDelay = Integer.parseInt(split[4]);
 
         // TODO
-        System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
+
+        ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+        CreateWalletRequest request = CreateWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).build();
+        CreateWalletResponse response = nodeService.getStub().createWallet(request);
+
+        //System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
+        System.out.println(commandNumber + " OK\n" + response);
     }
 
     private void delete(String[] split, boolean isBlocking) {
