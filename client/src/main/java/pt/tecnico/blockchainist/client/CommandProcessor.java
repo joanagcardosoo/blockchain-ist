@@ -8,6 +8,16 @@ import java.util.regex.Pattern;
 import pt.tecnico.blockchainist.client.grpc.ClientNodeService;
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.CreateWalletResponse;
+import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
+import pt.tecnico.blockchainist.contract.DeleteWalletResponse;
+import pt.tecnico.blockchainist.contract.ReadBalanceRequest;
+import pt.tecnico.blockchainist.contract.ReadBalanceResponse;
+import pt.tecnico.blockchainist.contract.TransferRequest;
+import pt.tecnico.blockchainist.contract.TransferResponse;
+import pt.tecnico.blockchainist.contract.GetBlockchainStateRequest;
+import pt.tecnico.blockchainist.contract.GetBlockchainStateResponse;
+import io.grpc.StatusRuntimeException;
+import io.grpc.Status;
 
 public class CommandProcessor {
 
@@ -111,15 +121,19 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
-        // TODO
-
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
         
-        CreateWalletRequest request = CreateWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).build();
-        CreateWalletResponse response = nodeService.getStub().createWallet(request);
+        CreateWalletRequest request = CreateWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
+
+        try {
+            CreateWalletResponse response = nodeService.getStub().createWallet(request);
+            System.out.println(commandNumber + " OK\n" + response);
+        } catch (StatusRuntimeException e) {
+            Status status = e.getStatus();
+            System.out.println(status.getDescription());
+        }
 
         //System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
-        System.out.println(commandNumber + " OK\n" + response);
     }
 
     private void delete(String[] split, boolean isBlocking) {
@@ -132,8 +146,19 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
-        // TODO
-        System.out.println("TODO: deleteWallet(" + userId + ", " + walletId + ")");
+        ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+        DeleteWalletRequest request = DeleteWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
+
+        try {
+            DeleteWalletResponse response = nodeService.getStub().deleteWallet(request);
+            System.out.println(commandNumber + " OK\n" + response);
+        } catch (StatusRuntimeException e) {
+            Status status = e.getStatus();
+            System.out.println(status.getDescription());
+        }
+
+        //System.out.println("TODO: deleteWallet(" + userId + ", " + walletId + ")");
     }
 
     private void balance(String[] split, boolean isBlocking) {
@@ -145,8 +170,19 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[2]);
         Integer nodeDelay = Integer.parseInt(split[3]);
 
-        // TODO
-        System.out.println("TODO: readBalance(" + walletId + ")");
+        ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+        ReadBalanceRequest request = ReadBalanceRequest.newBuilder().setWalletId(walletId).setNodeDelay(nodeDelay).build();
+
+        try {
+            ReadBalanceResponse response = nodeService.getStub().readBalance(request);
+            System.out.println(commandNumber + " OK\n" + response);
+        } catch (StatusRuntimeException e) {
+            Status status = e.getStatus();
+            System.out.println(status.getDescription());
+        }
+
+        //System.out.println("TODO: readBalance(" + walletId + ")");
     }
 
     private void transfer(String[] split, boolean isBlocking) {
@@ -161,8 +197,19 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[5]);
         Integer nodeDelay = Integer.parseInt(split[6]);
 
-        // TODO
-        System.out.println("TODO: transfer(" + sourceUserId + ", " + sourceWalletId + ", " + destinationWalletId + ", " + amount + ")");
+        ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+        TransferRequest request = TransferRequest.newBuilder().setSrcUserId(sourceUserId).setSrcWalletId(sourceWalletId).setDstWalletId(destinationWalletId).setValue(amount).setNodeDelay(nodeDelay).build();
+
+        try {
+            TransferResponse response = nodeService.getStub().transfer(request);
+            System.out.println(commandNumber + " OK\n" + response);
+        } catch (StatusRuntimeException e) {
+            Status status = e.getStatus();
+            System.out.println(status.getDescription());
+        }
+
+        //System.out.println("TODO: transfer(" + sourceUserId + ", " + sourceWalletId + ", " + destinationWalletId + ", " + amount + ")");
     }
 
     private void debugBlockchainState(String[] split) {
@@ -172,8 +219,19 @@ public class CommandProcessor {
 
         Integer nodeIndex = Integer.parseInt(split[1]);
 
-        // TODO
-        System.out.println("TODO: getBlockchainState(" + nodeIndex + ")");
+        ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+        GetBlockchainStateRequest request = GetBlockchainStateRequest.newBuilder().build();
+
+        try {
+            GetBlockchainStateResponse response = nodeService.getStub().getBlockchainState(request);
+            System.out.println(commandNumber + " OK\n" + response);
+        } catch (StatusRuntimeException e) {
+            Status status = e.getStatus();
+            System.out.println(status.getDescription());
+        }
+
+        //System.out.println("TODO: getBlockchainState(" + nodeIndex + ")");
     }
 
     private void pause(String[] split) {
