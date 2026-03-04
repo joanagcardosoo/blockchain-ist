@@ -74,7 +74,7 @@
 					<arguments>
 						<!-- one argument per node-->
 						<!-- <argument>${node.host}:${node.port}:${node.org}</argument-->
-						<argument>172.29.248.5:2001:carvalho</argument>
+						<argument>localhost:2001:carvalho</argument>
 					</arguments>
 				</configuration>
 			</plugin>

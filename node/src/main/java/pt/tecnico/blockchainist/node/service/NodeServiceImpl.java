@@ -11,6 +11,8 @@ import pt.tecnico.blockchainist.contract.TransferRequest;
 import pt.tecnico.blockchainist.contract.TransferResponse;
 import pt.tecnico.blockchainist.contract.ReadBalanceRequest;
 import pt.tecnico.blockchainist.contract.ReadBalanceResponse;
+import pt.tecnico.blockchainist.contract.GetBlockchainStateRequest;
+import pt.tecnico.blockchainist.contract.GetBlockchainStateResponse;
 
 import io.grpc.stub.StreamObserver;
 
@@ -111,6 +113,22 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             responseObserver.onCompleted();
         } catch (IllegalArgumentException e) {
             responseObserver.onError(NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void getBlockchainState(GetBlockchainStateRequest request, StreamObserver<GetBlockchainStateResponse> responseObserver) {
+        try {
+            System.out.println("Getting blockchain state");
+            
+            GetBlockchainStateResponse response = GetBlockchainStateResponse.newBuilder()
+                .addAllTransactions(nodeState.getBlockchainState())
+                .build();
+            
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
         } catch (Exception e) {
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }

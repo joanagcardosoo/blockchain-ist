@@ -1,6 +1,13 @@
 package pt.tecnico.blockchainist.node.domain;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+
+import pt.tecnico.blockchainist.contract.Transaction;
+import pt.tecnico.blockchainist.contract.CreateWalletRequest;
+import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
+import pt.tecnico.blockchainist.contract.TransferRequest;
 
 public class NodeState {
     
@@ -8,9 +15,11 @@ public class NodeState {
     // - The transaction ledger (up to A.2, a chain of individual transactions; after B.1, a chain of blocks)
 
     private HashMap<String, Wallet> wallets;
+    private List<Transaction> transactions;
 
     public NodeState() {
         this.wallets = new HashMap<>();
+        this.transactions = new ArrayList<>();
         createWallet("banco","bc", 1000L);
     }
 
@@ -19,6 +28,16 @@ public class NodeState {
             throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
         }
         wallets.put(walletId, new Wallet(userId, walletId));
+        
+        // Record transaction
+        CreateWalletRequest request = CreateWalletRequest.newBuilder()
+            .setUserId(userId)
+            .setWalletId(walletId)
+            .build();
+        Transaction transaction = Transaction.newBuilder()
+            .setCreateWallet(request)
+            .build();
+        transactions.add(transaction);
     }
 
     public void createWallet(String userId, String walletId, Long initialBalance) {
@@ -35,7 +54,20 @@ public class NodeState {
         if (!wallet.getUserId().equals(userId)) {
             throw new IllegalStateException("User '" + userId + "' does not own wallet '" + walletId + "'");
         }
+        if (wallet.getBalance() != 0) {
+            throw new IllegalStateException("Cannot delete wallet '" + walletId + "' with non-zero balance: " + wallet.getBalance());
+        }
         wallets.remove(walletId);
+        
+        // Record transaction
+        DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
+            .setUserId(userId)
+            .setWalletId(walletId)
+            .build();
+        Transaction transaction = Transaction.newBuilder()
+            .setDeleteWallet(request)
+            .build();
+        transactions.add(transaction);
     }
 
     public void transfer(String srcUserId, String srcWalletId, String dstWalletId, Long amount) {
@@ -57,6 +89,18 @@ public class NodeState {
         
         srcWallet.setBalance(srcWallet.getBalance() - amount);
         dstWallet.setBalance(dstWallet.getBalance() + amount);
+        
+        // Record transaction
+        TransferRequest request = TransferRequest.newBuilder()
+            .setSrcUserId(srcUserId)
+            .setSrcWalletId(srcWalletId)
+            .setDstWalletId(dstWalletId)
+            .setValue(amount)
+            .build();
+        Transaction transaction = Transaction.newBuilder()
+            .setTransfer(request)
+            .build();
+        transactions.add(transaction);
     }
 
     public long readBalance(String walletId) {
@@ -67,19 +111,23 @@ public class NodeState {
         return wallet.getBalance();
     }
 
+    public List<Transaction> getBlockchainState() {
+        // Return a copy to prevent external modification
+        return new ArrayList<>(transactions);
+    }
+
     @Override
     public String toString() {
         StringBuilder builder = new StringBuilder();
         builder.append("NodeState {");
         builder.append("Wallets: [");
         for (Wallet wallet : wallets.values()) {
-            builder.append("{UserId: " + wallet.getUserId() + ", WalletId: " + wallet.getWalletId() + ", Balance: " + wallet.getBalance() + "},");
+            builder.append("{UserId: " + wallet.getUserId() + ", WalletId: " + wallet.getWalletId() + ", Balance: " + wallet.getBalance() + "}");
         }
-        builder.append("]");
+        builder.append("] ");
+        builder.append("Transactions: " + transactions.size());
         builder.append("}");
         return builder.toString();
     }
-
-    // TODO Add other operations (e.g., getBlockchainState)
 
 }
