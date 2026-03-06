@@ -1,0 +1,10 @@
+C Alice t12cA 0 0
+C Bob t12cB 0 0
+T BC bc t12cA 100 0 0
+T Bob t12cA t12cB 20 0 0
+S t12cA 0 0
+S t12cB 0 0
+T Alice t12cA bc 100 0 0
+E Alice t12cA 0 0
+E Bob t12cB 0 0
+X

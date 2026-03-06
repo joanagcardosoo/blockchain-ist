@@ -1,0 +1,5 @@
+E Alice t06cNonExistent 0 0
+C Bob t06cB 0 0
+S t06cB 0 0
+E Bob t06cB 0 0
+X

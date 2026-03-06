@@ -1,0 +1,6 @@
+C Alice t11cA 0 0
+T BC bc t11cA 0 0 0
+S t11cA 0 0
+S bc 0 0
+E Alice t11cA 0 0
+X

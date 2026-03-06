@@ -1,0 +1,5 @@
+C Alice t05cA 0 0
+C Alice t05cA 0 0
+S t05cA 0 0
+E Alice t05cA 0 0
+X

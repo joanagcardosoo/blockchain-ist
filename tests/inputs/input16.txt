@@ -1,0 +1,16 @@
+C Alice t16cA 0 0
+C Bob t16cB 0 0
+T BC bc t16cA 250 0 0
+T BC bc t16cB 200 0 0
+S bc 0 0
+T Alice t16cA bc 100 0 0
+T Bob t16cB t16cA 100 0 0
+T Alice t16cA t16cB 250 0 0
+S t16cA 0 0
+S t16cB 0 0
+S bc 0 0
+T Alice t16cA bc 0 0 0
+T Bob t16cB bc 400 0 0
+E Alice t16cA 0 0
+E Bob t16cB 0 0
+X

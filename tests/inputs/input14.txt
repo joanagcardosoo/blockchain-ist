@@ -1,0 +1,8 @@
+C Alice t14cA 0 0
+T BC bc t14cA 75 0 0
+S t14cA 0 0
+T Alice t14cA bc 75 0 0
+S t14cA 0 0
+S bc 0 0
+E Alice t14cA 0 0
+X

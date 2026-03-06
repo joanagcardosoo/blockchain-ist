@@ -1,0 +1,29 @@
+C Alice t13cA1 0 0
+C Alice t13cA2 0 0
+C Bob t13cB1 0 0
+C Bob t13cB2 0 0
+C Carol t13cC1 0 0
+T BC bc t13cA1 100 0 0
+T BC bc t13cB1 200 0 0
+T BC bc t13cC1 150 0 0
+T Alice t13cA1 t13cA2 30 0 0
+T Bob t13cB1 t13cA1 50 0 0
+T Carol t13cC1 t13cB2 75 0 0
+T Alice t13cA2 t13cC1 20 0 0
+S t13cA1 0 0
+S t13cA2 0 0
+S t13cB1 0 0
+S t13cB2 0 0
+S t13cC1 0 0
+S bc 0 0
+T Alice t13cA1 bc 120 0 0
+T Alice t13cA2 bc 10 0 0
+T Bob t13cB1 bc 150 0 0
+T Bob t13cB2 bc 75 0 0
+T Carol t13cC1 bc 95 0 0
+E Alice t13cA1 0 0
+E Alice t13cA2 0 0
+E Bob t13cB1 0 0
+E Bob t13cB2 0 0
+E Carol t13cC1 0 0
+X

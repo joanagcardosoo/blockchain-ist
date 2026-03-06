@@ -1,0 +1,9 @@
+S t15cNonExistent 0 0
+C Alice t15cA 0 0
+T BC bc t15cA 50 0 0
+S t15cA 0 0
+S t15cNonExistent 0 0
+E Alice t15cA 0 0
+T Alice t15cA bc 50 0 0
+E Alice t15cA 0 0
+X

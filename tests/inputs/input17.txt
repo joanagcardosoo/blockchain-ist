@@ -1,0 +1,7 @@
+C Alice t17cA 0 0
+T BC bc t17cA 1 0 0
+S t17cA 0 0
+T Alice t17cA bc 1 0 0
+S t17cA 0 0
+E Alice t17cA 0 0
+X

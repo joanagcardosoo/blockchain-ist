@@ -1,0 +1,21 @@
+C user1 t19w1 0 0
+C user1 t19w2 0 0
+C user1 t19w3 0 0
+T BC bc t19w1 300 0 0
+T user1 t19w1 t19w2 100 0 0
+T user1 t19w2 t19w3 50 0 0
+S t19w1 0 0
+S t19w2 0 0
+S t19w3 0 0
+T user1 t19w3 t19w1 25 0 0
+T user1 t19w1 t19w3 100 0 0
+S t19w1 0 0
+S t19w2 0 0
+S t19w3 0 0
+T user1 t19w1 bc 125 0 0
+T user1 t19w2 bc 50 0 0
+T user1 t19w3 bc 125 0 0
+E user1 t19w1 0 0
+E user1 t19w2 0 0
+E user1 t19w3 0 0
+X
