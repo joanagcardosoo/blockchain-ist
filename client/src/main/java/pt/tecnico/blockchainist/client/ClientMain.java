@@ -2,7 +2,7 @@ package pt.tecnico.blockchainist.client;
 
 import java.util.ArrayList;
 
-import pt.tecnico.blockchainist.client.grpc.ClientNodeService;
+import pt.tecnico.blockchainist.client.service.ClientNodeService;
 
 public class ClientMain {
 
