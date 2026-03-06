@@ -14,14 +14,19 @@ public class NodeState {
     private HashMap<String, Wallet> wallets;
     private List<Transaction> transactions;
     private HashMap<Integer, Transaction> pendingTransactions;
+    private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
+    private int nextSequenceToExecute;
 
     public NodeState() {
         this.wallets = new HashMap<>();
         this.transactions = new ArrayList<>();
-        createWallet("BC","bc", 1000L);
+        this.pendingTransactions = new HashMap<>();
+        this.transactionErrors = new HashMap<>();
+        this.nextSequenceToExecute = 1;
+        createWalletInternal("BC","bc", 1000L);
     }
 
-    public void createWallet(String userId, String walletId) {
+    public void createWalletInternal(String userId, String walletId) {
         if (wallets.containsKey(walletId)) {
             throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
         }
@@ -29,16 +34,76 @@ public class NodeState {
     }
 
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
-
         Transaction transaction = Transaction.newBuilder()
             .setCreateWallet(request)
             .build();
-
         return transaction;
     }
 
-    public void saveTransaction(Integer sequenceNumber, Transaction transaction) {
-        transactions.add(transaction);
+    public Transaction createDeleteWalletTransaction(DeleteWalletRequest request) {
+        Transaction transaction = Transaction.newBuilder()
+            .setDeleteWallet(request)
+            .build();
+        return transaction;
+    }
+
+    public Transaction createTransferTransaction(TransferRequest request) {
+        Transaction transaction = Transaction.newBuilder()
+            .setTransfer(request)
+            .build();
+        return transaction;
+    }
+
+    public synchronized void addPendingTransaction(Integer sequenceNumber, Transaction transaction) {
+        pendingTransactions.put(sequenceNumber, transaction);
+        System.out.println("Added transaction with sequence number " + sequenceNumber + " to pending list");
+    }
+
+    public synchronized void executePendingTransactions() {
+        while (pendingTransactions.containsKey(nextSequenceToExecute)) {
+            Transaction transaction = pendingTransactions.remove(nextSequenceToExecute);
+            System.out.println("Executing transaction with sequence number " + nextSequenceToExecute);
+            
+            try {
+                executeTransaction(transaction);
+                transactions.add(transaction);
+                System.out.println("Transaction " + nextSequenceToExecute + " executed successfully");
+            } catch (Exception e) {
+                System.err.println("Transaction " + nextSequenceToExecute + " failed: " + e.getMessage());
+                // Store the error so the waiting client can be notified
+                transactionErrors.put(nextSequenceToExecute, e);
+                // Transaction fails but we still increment sequence number to avoid deadlock
+                // Failed transactions are not added to the blockchain
+            }
+            
+            nextSequenceToExecute++;
+            notifyAll(); // Notify waiting threads
+        }
+    }
+
+    public synchronized void waitForTransactionExecution(Integer sequenceNumber) throws Exception {
+        while (nextSequenceToExecute <= sequenceNumber) {
+            wait();
+        }
+        // After execution, check if the transaction failed
+        if (transactionErrors.containsKey(sequenceNumber)) {
+            Exception error = transactionErrors.remove(sequenceNumber);
+            throw error; // Re-throw the exception to the waiting client
+        }
+    }
+
+    private void executeTransaction(Transaction transaction) {
+        if (transaction.hasCreateWallet()) {
+            CreateWalletRequest request = transaction.getCreateWallet();
+            createWalletInternal(request.getUserId(), request.getWalletId());
+        } else if (transaction.hasDeleteWallet()) {
+            DeleteWalletRequest request = transaction.getDeleteWallet();
+            deleteWalletInternal(request.getUserId(), request.getWalletId());
+        } else if (transaction.hasTransfer()) {
+            TransferRequest request = transaction.getTransfer();
+            transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
+                           request.getDstWalletId(), request.getValue());
+        }
     }
 
     //public void createWallet(String userId, String walletId) {
@@ -58,13 +123,13 @@ public class NodeState {
     //    transactions.add(transaction);
     //}
 
-    public void createWallet(String userId, String walletId, Long initialBalance) {
+    public void createWalletInternal(String userId, String walletId, Long initialBalance) {
         Wallet wallet = new Wallet(userId, walletId);
         wallet.setBalance(initialBalance);
         wallets.put(walletId, wallet);
     }
 
-    public void deleteWallet(String userId, String walletId) {
+    private void deleteWalletInternal(String userId, String walletId) {
         Wallet wallet = wallets.get(walletId);
         if (wallet == null) {
             throw new IllegalArgumentException("Wallet '" + walletId + "' not found");
@@ -76,19 +141,9 @@ public class NodeState {
             throw new IllegalStateException("Cannot delete wallet '" + walletId + "' with non-zero balance: " + wallet.getBalance());
         }
         wallets.remove(walletId);
-        
-        // Record transaction
-        DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
-            .setUserId(userId)
-            .setWalletId(walletId)
-            .build();
-        Transaction transaction = Transaction.newBuilder()
-            .setDeleteWallet(request)
-            .build();
-        transactions.add(transaction);
     }
 
-    public void transfer(String srcUserId, String srcWalletId, String dstWalletId, Long amount) {
+    private void transferInternal(String srcUserId, String srcWalletId, String dstWalletId, Long amount) {
         Wallet srcWallet = wallets.get(srcWalletId);
         Wallet dstWallet = wallets.get(dstWalletId);
         
@@ -107,18 +162,6 @@ public class NodeState {
         
         srcWallet.setBalance(srcWallet.getBalance() - amount);
         dstWallet.setBalance(dstWallet.getBalance() + amount);
-        
-        // Record transaction
-        TransferRequest request = TransferRequest.newBuilder()
-            .setSrcUserId(srcUserId)
-            .setSrcWalletId(srcWalletId)
-            .setDstWalletId(dstWalletId)
-            .setValue(amount)
-            .build();
-        Transaction transaction = Transaction.newBuilder()
-            .setTransfer(request)
-            .build();
-        transactions.add(transaction);
     }
 
     public long readBalance(String walletId) {

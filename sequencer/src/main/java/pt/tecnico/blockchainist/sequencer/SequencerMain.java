@@ -1,3 +1,10 @@
+package pt.tecnico.blockchainist.sequencer;
+
+import io.grpc.BindableService;
+import io.grpc.Server;
+import io.grpc.ServerBuilder;
+import pt.tecnico.blockchainist.sequencer.service.SequencerServiceImpl;
+
 public class SequencerMain {
 
     public static void main(String[] args) {
@@ -14,7 +21,7 @@ public class SequencerMain {
 			return;
 		}
 
-        port = Integer.valueOf(args[0]);
+        int port = Integer.valueOf(args[0]);
 		final BindableService impl = new SequencerServiceImpl();
 
         // Create a new server to listen on port.
