@@ -16,13 +16,15 @@ public class NodeState {
     private HashMap<Integer, Transaction> pendingTransactions;
     private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
     private int nextSequenceToExecute;
+    private boolean debug;
 
-    public NodeState() {
+    public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
         this.transactions = new ArrayList<>();
         this.pendingTransactions = new HashMap<>();
         this.transactionErrors = new HashMap<>();
         this.nextSequenceToExecute = 1;
+        this.debug = debug;
         createWalletInternal("BC","bc", 1000L);
     }
 
@@ -56,20 +58,28 @@ public class NodeState {
 
     public synchronized void addPendingTransaction(Integer sequenceNumber, Transaction transaction) {
         pendingTransactions.put(sequenceNumber, transaction);
-        System.out.println("Added transaction with sequence number " + sequenceNumber + " to pending list");
+        if (debug) {
+            System.err.println("[DEBUG] Added transaction with sequence number " + sequenceNumber + " to pending list");
+        }
     }
 
     public synchronized void executePendingTransactions() {
         while (pendingTransactions.containsKey(nextSequenceToExecute)) {
             Transaction transaction = pendingTransactions.remove(nextSequenceToExecute);
-            System.out.println("Executing transaction with sequence number " + nextSequenceToExecute);
+            if (debug) {
+                System.err.println("[DEBUG] Executing transaction with sequence number " + nextSequenceToExecute);
+            }
             
             try {
                 executeTransaction(transaction);
                 transactions.add(transaction);
-                System.out.println("Transaction " + nextSequenceToExecute + " executed successfully");
+                if (debug) {
+                    System.err.println("[DEBUG] Applied operation to state: transaction " + nextSequenceToExecute + " executed successfully");
+                }
             } catch (Exception e) {
-                System.err.println("Transaction " + nextSequenceToExecute + " failed: " + e.getMessage());
+                if (debug) {
+                    System.err.println("[DEBUG] Transaction " + nextSequenceToExecute + " failed: " + e.getMessage());
+                }
                 // Store the error so the waiting client can be notified
                 transactionErrors.put(nextSequenceToExecute, e);
                 // Transaction fails but we still increment sequence number to avoid deadlock

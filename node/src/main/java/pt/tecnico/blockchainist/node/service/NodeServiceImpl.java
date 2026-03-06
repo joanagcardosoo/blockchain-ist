@@ -30,11 +30,13 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     NodeState nodeState;
     String organization;
     NodeSequencerService nodeSequencerService;
+    boolean debug;
 
-    public NodeServiceImpl(String organization, String sequencerHost, int sequencerPort) {
-        this.nodeState = new NodeState();
+    public NodeServiceImpl(String organization, String sequencerHost, int sequencerPort, boolean debug) {
+        this.nodeState = new NodeState(debug);
         this.organization = organization;
-        nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort);
+        this.debug = debug;
+        nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort, debug);
     }
 
     /**
@@ -49,7 +51,9 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     @Override
     public void createWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
         try {
-            System.out.println("Node state before creating wallet: " + nodeState);
+            if (debug) {
+                System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
+            }
 
             // Criar a transação
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
@@ -57,7 +61,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Enviar a transação ao sequenciador
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
             int sequenceNumber = broadcastResponse.getSequenceNumber();
-            System.out.println("Received sequence number: " + sequenceNumber);
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -77,8 +80,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         } catch (InterruptedException e) {
             responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
         } catch (Exception e) {
-            System.err.println("Error during createWallet: " + e.getMessage());
-            e.printStackTrace();
+            if (debug) {
+                System.err.println("[DEBUG] Error during createWallet: " + e.getMessage());
+                e.printStackTrace();
+            }
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
     }
@@ -121,7 +126,9 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             String userId = request.getUserId();
             String walletId = request.getWalletId();
 
-            System.out.println("Received deleteWallet request for user: " + userId + ", wallet: " + walletId);
+            if (debug) {
+                System.err.println("[DEBUG] Received deleteWallet request for user: " + userId + ", wallet: " + walletId);
+            }
 
             // Create the transaction
             Transaction transaction = nodeState.createDeleteWalletTransaction(request);
@@ -129,7 +136,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
             int sequenceNumber = broadcastResponse.getSequenceNumber();
-            System.out.println("Received sequence number: " + sequenceNumber);
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -150,8 +156,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         } catch (InterruptedException e) {
             responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
         } catch (Exception e) {
-            System.err.println("Error during deleteWallet: " + e.getMessage());
-            e.printStackTrace();
+            if (debug) {
+                System.err.println("[DEBUG] Error during deleteWallet: " + e.getMessage());
+                e.printStackTrace();
+            }
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
     }
@@ -170,7 +178,9 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 return;
             }
 
-            System.out.println("Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
+            if (debug) {
+                System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
+            }
 
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
@@ -178,7 +188,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
             int sequenceNumber = broadcastResponse.getSequenceNumber();
-            System.out.println("Received sequence number: " + sequenceNumber);
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -199,8 +208,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         } catch (InterruptedException e) {
             responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
         } catch (Exception e) {
-            System.err.println("Error during transfer: " + e.getMessage());
-            e.printStackTrace();
+            if (debug) {
+                System.err.println("[DEBUG] Error during transfer: " + e.getMessage());
+                e.printStackTrace();
+            }
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
     }
@@ -210,9 +221,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         try {
             String walletId = request.getWalletId();
 
-            System.out.println("Node state before reading balance: " + nodeState);
+            if (debug) {
+                System.err.println("[DEBUG] Received readBalance request for wallet: " + walletId);
+            }
             long balance = nodeState.readBalance(walletId);
-            System.out.println("Node state after reading balance: " + nodeState);
 
             ReadBalanceResponse response = ReadBalanceResponse.newBuilder().setBalance(balance).build();
             responseObserver.onNext(response);
@@ -227,7 +239,9 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     @Override
     public void getBlockchainState(GetBlockchainStateRequest request, StreamObserver<GetBlockchainStateResponse> responseObserver) {
         try {
-            System.out.println("Getting blockchain state");
+            if (debug) {
+                System.err.println("[DEBUG] Received getBlockchainState request");
+            }
             
             GetBlockchainStateResponse response = GetBlockchainStateResponse.newBuilder()
                 .addAllTransactions(nodeState.getBlockchainState())

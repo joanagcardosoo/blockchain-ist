@@ -10,49 +10,65 @@ public class NodeMain {
     private static int port;
     private static NodeServiceImpl nodeService;
     private static Server server;
+    private static boolean debug = false;
     
     public static void main(String[] args) {
-		// Print received arguments.
-		System.out.printf("Received %d arguments%n", args.length);
-		for (int i = 0; i < args.length; i++) {
-			System.out.printf("arg[%d] = %s%n", i, args[i]);
+		// Parse arguments
+		boolean debugFlag = false;
+		int argOffset = 0;
+		
+		if (args.length > 0 && args[0].equals("-debug")) {
+			debugFlag = true;
+			argOffset = 1;
+			debug = true;
+		}
+
+		if (debugFlag) {
+			System.err.printf("[DEBUG] Received %d arguments%n", args.length);
+			for (int i = 0; i < args.length; i++) {
+				System.err.printf("[DEBUG] arg[%d] = %s%n", i, args[i]);
+			}
 		}
 
 		// Check arguments.
-		if (args.length < 3) {
+		if (args.length < 3 + argOffset) {
 			System.err.println("Argument(s) missing!");
+			System.err.println("Usage: NodeMain [-debug] <port> <organization> <sequencerHost:sequencerPort>");
 			return;
 		}
 
-		//port = Integer.valueOf(args[0]);
-        port = Integer.parseInt(args[0]);
-        // ver se nao ficava melhor declarar em cima
-        String organization = args[1];
-        String sequencerHost = args[2].split(":")[0];
-        int sequencerPort = Integer.parseInt(args[2].split(":")[1]);
+        port = Integer.parseInt(args[argOffset]);
+        String organization = args[argOffset + 1];
+        String sequencerHost = args[argOffset + 2].split(":")[0];
+        int sequencerPort = Integer.parseInt(args[argOffset + 2].split(":")[1]);
 
-		//final BindableService impl = new NodeServiceImpl();
-        nodeService = new NodeServiceImpl(organization, sequencerHost, sequencerPort);
+        nodeService = new NodeServiceImpl(organization, sequencerHost, sequencerPort, debugFlag);
 
         // Create a new server to listen on port.
         server = ServerBuilder.forPort(port).addService(nodeService).build();
         
         // Add shutdown hook to clean up resources
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            System.out.println("Shutting down node...");
+            if (debug) {
+                System.err.println("[DEBUG] Shutting down node...");
+            }
             if (nodeService != null) {
                 nodeService.shutdown();
             }
             if (server != null) {
                 server.shutdown();
             }
-            System.out.println("Node shutdown complete");
+            if (debug) {
+                System.err.println("[DEBUG] Node shutdown complete");
+            }
         }));
         
         // Start the server.
         try {
             server.start();
-            System.out.println("Server started");
+            if (debug) {
+                System.err.println("[DEBUG] Server started on port " + port);
+            }
             // Do not exit the main thread. Wait until server is terminated.
             server.awaitTermination();
         } catch (Exception e) {

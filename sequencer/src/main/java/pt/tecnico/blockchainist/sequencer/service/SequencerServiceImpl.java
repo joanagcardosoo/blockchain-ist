@@ -12,11 +12,21 @@ import static io.grpc.Status.INTERNAL;
 
 public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceImplBase {
 
-    BlockchainState blockchainState = new BlockchainState();
+    BlockchainState blockchainState;
+    boolean debug;
+
+    public SequencerServiceImpl(boolean debug) {
+        this.blockchainState = new BlockchainState();
+        this.debug = debug;
+    }
 
     public void broadcast(BroadcastRequest request, StreamObserver<BroadcastResponse> responseObserver) {
 
         try {
+
+            if (debug) {
+                System.err.println("[DEBUG] Received broadcast request from node");
+            }
 
             blockchainState.addTransaction(request.getTransaction());
             int sequenceNumber = blockchainState.getSequenceNumber();
