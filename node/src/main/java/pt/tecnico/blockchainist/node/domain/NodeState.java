@@ -10,17 +10,15 @@ import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
 import pt.tecnico.blockchainist.contract.TransferRequest;
 
 public class NodeState {
-    
-    // TODO Declare state maintained by each node
-    // - The transaction ledger (up to A.2, a chain of individual transactions; after B.1, a chain of blocks)
 
     private HashMap<String, Wallet> wallets;
     private List<Transaction> transactions;
+    private HashMap<Integer, Transaction> pendingTransactions;
 
     public NodeState() {
         this.wallets = new HashMap<>();
         this.transactions = new ArrayList<>();
-        createWallet("banco","bc", 1000L);
+        createWallet("BC","bc", 1000L);
     }
 
     public void createWallet(String userId, String walletId) {
@@ -28,17 +26,37 @@ public class NodeState {
             throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
         }
         wallets.put(walletId, new Wallet(userId, walletId));
-        
-        // Record transaction
-        CreateWalletRequest request = CreateWalletRequest.newBuilder()
-            .setUserId(userId)
-            .setWalletId(walletId)
-            .build();
+    }
+
+    public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
+
         Transaction transaction = Transaction.newBuilder()
             .setCreateWallet(request)
             .build();
+
+        return transaction;
+    }
+
+    public void saveTransaction(Integer sequenceNumber, Transaction transaction) {
         transactions.add(transaction);
     }
+
+    //public void createWallet(String userId, String walletId) {
+    //    if (wallets.containsKey(walletId)) {
+    //        throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
+    //    }
+    //    wallets.put(walletId, new Wallet(userId, walletId));
+    //    
+    //    // Record transaction
+    //    CreateWalletRequest request = CreateWalletRequest.newBuilder() // isto ja foi criado no cliente, iamos tar a criar duas vezes
+    //        .setUserId(userId)
+    //        .setWalletId(walletId)
+    //        .build();
+    //    Transaction transaction = Transaction.newBuilder()
+    //        .setCreateWallet(request)
+    //        .build();
+    //    transactions.add(transaction);
+    //}
 
     public void createWallet(String userId, String walletId, Long initialBalance) {
         Wallet wallet = new Wallet(userId, walletId);

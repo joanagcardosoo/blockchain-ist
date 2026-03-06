@@ -18,13 +18,20 @@ public class NodeMain {
 		}
 
 		// Check arguments.
-		if (args.length < 1) {
+		if (args.length < 4) {
 			System.err.println("Argument(s) missing!");
 			return;
 		}
 
-		port = Integer.valueOf(args[0]);
-		final BindableService impl = new NodeServiceImpl();
+		//port = Integer.valueOf(args[0]);
+        port = Integer.parseInt(args[0]);
+        // ver se nao ficava melhor declarar em cima
+        String organization = args[1];
+        String sequencerHost = args[2].split(":")[0];
+        int sequencerPort = Integer.parseInt(args[2].split(":")[1]);
+
+		//final BindableService impl = new NodeServiceImpl();
+        final BindableService impl = new NodeServiceImpl(organization, sequencerHost, sequencerPort);
 
         // Create a new server to listen on port.
         Server server = ServerBuilder.forPort(port).addService(impl).build();
@@ -38,4 +45,5 @@ public class NodeMain {
             System.err.println("Server failed: " + e.getMessage());
         }
     }
+
 }

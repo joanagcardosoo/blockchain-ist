@@ -96,7 +96,10 @@ public class CommandProcessor {
 
                     case EXIT:
                         exit = true;
-                        //channel shutdown?
+                        // Shutdown all nodes
+                        for (ClientNodeService node : nodes) {
+                            node.shutdown();
+                        }
                         break;
 
                     default:
@@ -111,6 +114,31 @@ public class CommandProcessor {
         scanner.close();
     }
 
+    //private void create(String[] split, boolean isBlocking) {
+    //    this.checkCreateCommandArgs(split);
+
+    //    Long commandNumber = this.commandCounter.incrementAndGet();
+
+    //    String userId = split[1];
+    //    String walletId = split[2];
+    //    Integer nodeIndex = Integer.parseInt(split[3]);
+    //    Integer nodeDelay = Integer.parseInt(split[4]);
+
+    //    ClientNodeService nodeService = this.nodes.get(nodeIndex);
+        
+    //    CreateWalletRequest request = CreateWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
+
+    //    try {
+    //        CreateWalletResponse response = nodeService.getStub().createWallet(request);
+    //        System.out.println("OK " + commandNumber + response);
+    //    } catch (StatusRuntimeException e) {
+    //        Status status = e.getStatus();
+    //        System.out.println(status.getDescription());
+    //    }
+
+        //System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
+    //}
+
     private void create(String[] split, boolean isBlocking) {
         this.checkCreateCommandArgs(split);
 
@@ -122,18 +150,15 @@ public class CommandProcessor {
         Integer nodeDelay = Integer.parseInt(split[4]);
 
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
-        
-        CreateWalletRequest request = CreateWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
 
         try {
-            CreateWalletResponse response = nodeService.getStub().createWallet(request);
-            System.out.println(commandNumber + " OK\n" + response);
+            CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
+            System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.out.println(status.getDescription());
         }
 
-        //System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
     }
 
     private void delete(String[] split, boolean isBlocking) {
@@ -152,7 +177,7 @@ public class CommandProcessor {
 
         try {
             DeleteWalletResponse response = nodeService.getStub().deleteWallet(request);
-            System.out.println(commandNumber + " OK\n" + response);
+            System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.out.println(status.getDescription());
@@ -176,7 +201,7 @@ public class CommandProcessor {
 
         try {
             ReadBalanceResponse response = nodeService.getStub().readBalance(request);
-            System.out.println(commandNumber + " OK\n" + response);
+            System.out.println("OK " + commandNumber + "\n" + response.getBalance());
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.out.println(status.getDescription());
@@ -203,7 +228,7 @@ public class CommandProcessor {
 
         try {
             TransferResponse response = nodeService.getStub().transfer(request);
-            System.out.println(commandNumber + " OK\n" + response);
+            System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.out.println(status.getDescription());
@@ -225,7 +250,7 @@ public class CommandProcessor {
 
         try {
             GetBlockchainStateResponse response = nodeService.getStub().getBlockchainState(request);
-            System.out.println(commandNumber + " OK\n" + response);
+            System.out.println(commandNumber + "OK " + commandNumber   + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.out.println(status.getDescription());
