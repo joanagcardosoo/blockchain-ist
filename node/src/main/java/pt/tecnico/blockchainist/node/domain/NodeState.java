@@ -28,13 +28,6 @@ public class NodeState {
         createWalletInternal("BC","bc", 1000L);
     }
 
-    public void createWalletInternal(String userId, String walletId) {
-        if (wallets.containsKey(walletId)) {
-            throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
-        }
-        wallets.put(walletId, new Wallet(userId, walletId));
-    }
-
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
         Transaction transaction = Transaction.newBuilder()
             .setCreateWallet(request)
@@ -116,22 +109,12 @@ public class NodeState {
         }
     }
 
-    //public void createWallet(String userId, String walletId) {
-    //    if (wallets.containsKey(walletId)) {
-    //        throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
-    //    }
-    //    wallets.put(walletId, new Wallet(userId, walletId));
-    //    
-    //    // Record transaction
-    //    CreateWalletRequest request = CreateWalletRequest.newBuilder() // isto ja foi criado no cliente, iamos tar a criar duas vezes
-    //        .setUserId(userId)
-    //        .setWalletId(walletId)
-    //        .build();
-    //    Transaction transaction = Transaction.newBuilder()
-    //        .setCreateWallet(request)
-    //        .build();
-    //    transactions.add(transaction);
-    //}
+    public void createWalletInternal(String userId, String walletId) {
+        if (wallets.containsKey(walletId)) {
+            throw new IllegalArgumentException("Wallet with ID '" + walletId + "' already exists");
+        }
+        wallets.put(walletId, new Wallet(userId, walletId));
+    }
 
     public void createWalletInternal(String userId, String walletId, Long initialBalance) {
         Wallet wallet = new Wallet(userId, walletId);
@@ -189,6 +172,7 @@ public class NodeState {
 
     @Override
     public String toString() {
+        // String representation for debugging purposes
         StringBuilder builder = new StringBuilder();
         builder.append("NodeState {");
         builder.append("Wallets: [");

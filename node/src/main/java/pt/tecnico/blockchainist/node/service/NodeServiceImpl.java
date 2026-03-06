@@ -39,9 +39,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort, debug);
     }
 
-    /**
-     * Cleanup resources when the node service is shutting down.
-     */
     public void shutdown() {
         if (nodeSequencerService != null) {
             nodeSequencerService.shutdown();
@@ -55,10 +52,15 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
             }
 
-            // Criar a transação
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
+            // Create the transaction
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
 
-            // Enviar a transação ao sequenciador
+            // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
             int sequenceNumber = broadcastResponse.getSequenceNumber();
 
@@ -88,38 +90,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
-    /*@Override
-    public void createWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
-        try {
-            String userId = request.getUserId();
-            String walletId = request.getWalletId();
-        
-            System.out.println("Node state before creating wallet: " + nodeState);
-
-            //Transaction transaction = nodeState.createCreateWalletTransaction(request);
-
-            //try {
-            //    BroadcastResponse sequencerResponse = sequencerService.getStub().broadcast(transaction);
-                // FAZ ALGUMA CENA COM O SEQUENCE NUMBER
-            //} catch (StatusRuntimeException e) {
-            //    Status status = e.getStatus();
-            //    System.out.println(status.getDescription());
-            //}
-
-            //nodeState.createWallet(userId, walletId);
-
-            System.out.println("Node state after creating wallet: " + nodeState);
-
-            CreateWalletResponse response = CreateWalletResponse.newBuilder().build();
-            responseObserver.onNext(response);
-            responseObserver.onCompleted();
-        } catch (IllegalArgumentException e) {
-            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
-        } catch (Exception e) {
-            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
-        }
-    }*/
-
     @Override
     public void deleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
         try {
@@ -128,6 +98,11 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             if (debug) {
                 System.err.println("[DEBUG] Received deleteWallet request for user: " + userId + ", wallet: " + walletId);
+            }
+
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
             }
 
             // Create the transaction
@@ -182,6 +157,11 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
             }
 
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
 
@@ -224,6 +204,12 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             if (debug) {
                 System.err.println("[DEBUG] Received readBalance request for wallet: " + walletId);
             }
+
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
             long balance = nodeState.readBalance(walletId);
 
             ReadBalanceResponse response = ReadBalanceResponse.newBuilder().setBalance(balance).build();

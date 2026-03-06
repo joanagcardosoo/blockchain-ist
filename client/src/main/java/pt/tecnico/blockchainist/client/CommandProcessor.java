@@ -11,6 +11,7 @@ import pt.tecnico.blockchainist.contract.DeleteWalletResponse;
 import pt.tecnico.blockchainist.contract.ReadBalanceResponse;
 import pt.tecnico.blockchainist.contract.TransferResponse;
 import pt.tecnico.blockchainist.contract.GetBlockchainStateResponse;
+import pt.tecnico.blockchainist.contract.Transaction;
 import io.grpc.StatusRuntimeException;
 import io.grpc.Status;
 
@@ -93,9 +94,15 @@ public class CommandProcessor {
 
                     case EXIT:
                         exit = true;
+                        if (debug) {
+                            System.err.println("[DEBUG] Shutting down client...");
+                        }
                         // Shutdown all nodes
                         for (ClientNodeService node : nodes) {
                             node.shutdown();
+                        }
+                        if (debug) {
+                            System.err.println("[DEBUG] Client shutdown complete");
                         }
                         break;
 
@@ -147,8 +154,6 @@ public class CommandProcessor {
         Integer nodeDelay = Integer.parseInt(split[4]);
 
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
-        
-        DeleteWalletRequest request = DeleteWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
 
         if (debug) {
             System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
@@ -225,10 +230,35 @@ public class CommandProcessor {
 
         try {
             GetBlockchainStateResponse response = nodeService.getBlockchainState();
-            System.out.println("OK " + commandNumber + response);
+            System.out.println("OK " + commandNumber);
+            int i = 1;
+            for (Transaction tx : response.getTransactionsList()) {
+                System.out.println(i + ". " + formatTransaction(tx));
+                i++;
+            }
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
             System.err.println(status.getDescription());
+        }
+    }
+
+    private String formatTransaction(Transaction tx) {
+        if (tx.hasCreateWallet()) {
+            return String.format("CREATE_WALLET: %s -> %s",
+                tx.getCreateWallet().getUserId(),
+                tx.getCreateWallet().getWalletId());
+        } else if (tx.hasDeleteWallet()) {
+            return String.format("DELETE_WALLET: %s -> %s",
+                tx.getDeleteWallet().getUserId(),
+                tx.getDeleteWallet().getWalletId());
+        } else if (tx.hasTransfer()) {
+            return String.format("TRANSFER: %s -> %s (%d) [user: %s]",
+                tx.getTransfer().getSrcWalletId(),
+                tx.getTransfer().getDstWalletId(),
+                tx.getTransfer().getValue(),
+                tx.getTransfer().getSrcUserId());
+        } else {
+            return "UNKNOWN_TRANSACTION";
         }
     }
 
