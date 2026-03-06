@@ -73,7 +73,7 @@
 					<mainClass>${mainclass}</mainClass>
 					<arguments>
 						<!-- one argument per node-->
-						<argument>${node.host}:${node.port}:${node.org}</argument>
+						<argument>localhost:2001:carvalho</argument>
 					</arguments>
 				</configuration>
 			</plugin>

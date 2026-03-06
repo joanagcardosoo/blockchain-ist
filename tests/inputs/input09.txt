@@ -1,0 +1,6 @@
+C Alice t09cA 0 0
+T Alice t09cNonExistent t09cA 10 0 0
+S t09cA 0 0
+S bc 0 0
+E Alice t09cA 0 0
+X

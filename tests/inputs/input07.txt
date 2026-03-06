@@ -1,0 +1,8 @@
+C Alice t07cA 0 0
+T BC bc t07cA 50 0 0
+S t07cA 0 0
+E Alice t07cA 0 0
+T Alice t07cA bc 50 0 0
+S t07cA 0 0
+E Alice t07cA 0 0
+X

@@ -1,0 +1,6 @@
+C Alice t08cA 0 0
+C Bob t08cB 0 0
+E Bob t08cA 0 0
+E Alice t08cA 0 0
+E Bob t08cB 0 0
+X

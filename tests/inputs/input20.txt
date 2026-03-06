@@ -1,0 +1,12 @@
+C Alice t20cA 0 0
+C Bob t20cB 0 0
+T BC bc t20cA 100 0 0
+T Alice t20cA t20cB 50 0 0
+T Alice t20cA t20cB 50 0 0
+T Alice t20cA t20cB 1 0 0
+S t20cA 0 0
+S t20cB 0 0
+T Bob t20cB bc 100 0 0
+E Alice t20cA 0 0
+E Bob t20cB 0 0
+X
