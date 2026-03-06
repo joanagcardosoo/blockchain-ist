@@ -8,6 +8,8 @@ import pt.tecnico.blockchainist.contract.SequencerServiceGrpc;
 
 import pt.tecnico.blockchainist.contract.Transaction;
 
+import java.util.concurrent.TimeUnit;
+
 public class NodeSequencerService {
 
     private final ManagedChannel channel;
@@ -32,6 +34,17 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
-    // deliver transaction response que chama o sequencer com a request
+    /**
+     * Shutdown the channel to the sequencer gracefully.
+     */
+    public void shutdown() {
+        try {
+            channel.shutdown().awaitTermination(5, TimeUnit.SECONDS);
+            System.out.println("Sequencer connection closed successfully");
+        } catch (InterruptedException e) {
+            System.err.println("Error during sequencer shutdown: " + e.getMessage());
+            channel.shutdownNow();
+        }
+    }
 
 }

@@ -1,5 +1,15 @@
 package pt.tecnico.blockchainist.sequencer.service;
 
+import pt.tecnico.blockchainist.sequencer.domain.BlockchainState;
+import pt.tecnico.blockchainist.contract.SequencerServiceGrpc;
+import pt.tecnico.blockchainist.contract.BroadcastRequest;
+import pt.tecnico.blockchainist.contract.BroadcastResponse;
+import io.grpc.stub.StreamObserver;
+
+import static io.grpc.Status.NOT_FOUND;
+import static io.grpc.Status.FAILED_PRECONDITION;
+import static io.grpc.Status.INTERNAL;
+
 public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceImplBase {
 
     BlockchainState blockchainState = new BlockchainState();

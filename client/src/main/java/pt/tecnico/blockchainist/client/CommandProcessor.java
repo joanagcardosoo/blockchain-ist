@@ -6,7 +6,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 import pt.tecnico.blockchainist.client.grpc.ClientNodeService;
-import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.CreateWalletResponse;
 import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
 import pt.tecnico.blockchainist.contract.DeleteWalletResponse;
@@ -135,8 +134,6 @@ public class CommandProcessor {
     //        Status status = e.getStatus();
     //        System.out.println(status.getDescription());
     //    }
-
-        //System.out.println("TODO: createWallet(" + userId + ", " + walletId + ")");
     //}
 
     private void create(String[] split, boolean isBlocking) {
@@ -156,7 +153,7 @@ public class CommandProcessor {
             System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
-            System.out.println(status.getDescription());
+            System.err.println(status.getDescription());
         }
 
     }
@@ -180,10 +177,8 @@ public class CommandProcessor {
             System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
-            System.out.println(status.getDescription());
+            System.err.println(status.getDescription());
         }
-
-        //System.out.println("TODO: deleteWallet(" + userId + ", " + walletId + ")");
     }
 
     private void balance(String[] split, boolean isBlocking) {
@@ -204,10 +199,8 @@ public class CommandProcessor {
             System.out.println("OK " + commandNumber + "\n" + response.getBalance());
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
-            System.out.println(status.getDescription());
+            System.err.println(status.getDescription());
         }
-
-        //System.out.println("TODO: readBalance(" + walletId + ")");
     }
 
     private void transfer(String[] split, boolean isBlocking) {
@@ -231,10 +224,8 @@ public class CommandProcessor {
             System.out.println("OK " + commandNumber + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
-            System.out.println(status.getDescription());
+            System.err.println(status.getDescription());
         }
-
-        //System.out.println("TODO: transfer(" + sourceUserId + ", " + sourceWalletId + ", " + destinationWalletId + ", " + amount + ")");
     }
 
     private void debugBlockchainState(String[] split) {
@@ -253,10 +244,8 @@ public class CommandProcessor {
             System.out.println(commandNumber + "OK " + commandNumber   + response);
         } catch (StatusRuntimeException e) {
             Status status = e.getStatus();
-            System.out.println(status.getDescription());
+            System.err.println(status.getDescription());
         }
-
-        //System.out.println("TODO: getBlockchainState(" + nodeIndex + ")");
     }
 
     private void pause(String[] split) {
