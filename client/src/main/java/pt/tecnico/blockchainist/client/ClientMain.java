@@ -10,16 +10,25 @@ public class ClientMain {
 
         System.out.println(ClientMain.class.getSimpleName());
 
+        // Parse debug flag
+        boolean debugFlag = false;
+        int argOffset = 0;
+        
+        if (args.length > 0 && args[0].equals("-debug")) {
+            debugFlag = true;
+            argOffset = 1;
+        }
         // check arguments
-        if (args.length < 1) {
+        if (args.length < 1 + argOffset) {
             System.err.println("Argument(s) missing!");
             printUsage();
             return;
         }
 
         // parse arguments
-        ArrayList<ClientNodeService> nodes = new ArrayList<>(args.length);
-        for (String arg : args) {
+        ArrayList<ClientNodeService> nodes = new ArrayList<>(args.length - argOffset);
+        for (int i = argOffset; i < args.length; i++) {
+            String arg = args[i];
             String[] split = arg.split(":");
             if (split.length != 3) {
                 System.err.println("Invalid argument: " + arg);
@@ -45,11 +54,11 @@ public class ClientMain {
             nodes.add(new ClientNodeService(host, port, organization));
         }
 
-        CommandProcessor processor = new CommandProcessor(nodes);
+        CommandProcessor processor = new CommandProcessor(nodes, debugFlag);
         processor.userInputLoop();
     }
 
     private static void printUsage() {
-        System.err.println("Usage: mvn exec:java -Dexec.args=\"<host>:<port>:<organization> [<host>:<port>:<organization> ...]\"");
+        System.err.println("Usage: mvn exec:java -Dexec.args=\"[-debug] <host>:<port>:<organization> [<host>:<port>:<organization> ...]\"");
     }
 }

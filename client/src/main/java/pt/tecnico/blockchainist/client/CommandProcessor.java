@@ -37,9 +37,11 @@ public class CommandProcessor {
 
     private final AtomicLong commandCounter = new AtomicLong(0);
     private final ArrayList<ClientNodeService> nodes;
+    private final boolean debug;
 
-    public CommandProcessor(ArrayList<ClientNodeService> nodes) {
+    public CommandProcessor(ArrayList<ClientNodeService> nodes, boolean debug) {
         this.nodes = nodes;
+        this.debug = debug;
     }
 
     void userInputLoop() {
@@ -148,6 +150,10 @@ public class CommandProcessor {
 
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
 
+        if (debug) {
+            System.err.println("[DEBUG] Sending createWallet request for user: " + userId + ", wallet: " + walletId);
+        }
+
         try {
             CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
             System.out.println("OK " + commandNumber + response);
@@ -172,6 +178,10 @@ public class CommandProcessor {
         
         DeleteWalletRequest request = DeleteWalletRequest.newBuilder().setUserId(userId).setWalletId(walletId).setNodeDelay(nodeDelay).build();
 
+        if (debug) {
+            System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
+        }
+
         try {
             DeleteWalletResponse response = nodeService.getStub().deleteWallet(request);
             System.out.println("OK " + commandNumber + response);
@@ -193,6 +203,10 @@ public class CommandProcessor {
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
         
         ReadBalanceRequest request = ReadBalanceRequest.newBuilder().setWalletId(walletId).setNodeDelay(nodeDelay).build();
+
+        if (debug) {
+            System.err.println("[DEBUG] Sending readBalance request for wallet: " + walletId);
+        }
 
         try {
             ReadBalanceResponse response = nodeService.getStub().readBalance(request);
@@ -218,6 +232,10 @@ public class CommandProcessor {
         ClientNodeService nodeService = this.nodes.get(nodeIndex);
         
         TransferRequest request = TransferRequest.newBuilder().setSrcUserId(sourceUserId).setSrcWalletId(sourceWalletId).setDstWalletId(destinationWalletId).setValue(amount).setNodeDelay(nodeDelay).build();
+
+        if (debug) {
+            System.err.println("[DEBUG] Sending transfer request from " + sourceWalletId + " to " + destinationWalletId + ", amount: " + amount);
+        }
 
         try {
             TransferResponse response = nodeService.getStub().transfer(request);

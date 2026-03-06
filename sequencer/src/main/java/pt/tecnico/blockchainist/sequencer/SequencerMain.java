@@ -9,27 +9,40 @@ public class SequencerMain {
 
     public static void main(String[] args) {
 
-        // Print received arguments.
-		System.out.printf("Received %d arguments%n", args.length);
-		for (int i = 0; i < args.length; i++) {
-			System.out.printf("arg[%d] = %s%n", i, args[i]);
+        // Parse arguments
+		boolean debugFlag = false;
+		int argOffset = 0;
+		
+		if (args.length > 0 && args[0].equals("-debug")) {
+			debugFlag = true;
+			argOffset = 1;
+		}
+
+		if (debugFlag) {
+			System.err.printf("[DEBUG] Received %d arguments%n", args.length);
+			for (int i = 0; i < args.length; i++) {
+				System.err.printf("[DEBUG] arg[%d] = %s%n", i, args[i]);
+			}
 		}
 
 		// Check arguments.
-		if (args.length < 1) {
+		if (args.length < 1 + argOffset) {
 			System.err.println("Argument(s) missing!");
+			System.err.println("Usage: SequencerMain [-debug] <port>");
 			return;
 		}
 
-        int port = Integer.valueOf(args[0]);
-		final BindableService impl = new SequencerServiceImpl();
+        int port = Integer.valueOf(args[argOffset]);
+		final BindableService impl = new SequencerServiceImpl(debugFlag);
 
         // Create a new server to listen on port.
         Server server = ServerBuilder.forPort(port).addService(impl).build();
         // Start the server.
         try {
             server.start();
-            System.out.println("Sequencer started");
+            if (debugFlag) {
+                System.err.println("[DEBUG] Sequencer started on port " + port);
+            }
             // Do not exit the main thread. Wait until server is terminated.
             server.awaitTermination();
         } catch (Exception e) {

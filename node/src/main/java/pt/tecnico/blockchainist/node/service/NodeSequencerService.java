@@ -14,11 +14,13 @@ public class NodeSequencerService {
 
     private final ManagedChannel channel;
     private final SequencerServiceGrpc.SequencerServiceBlockingStub stub;
+    private final boolean debug;
 
-    public NodeSequencerService(String sequencerHost, int sequencerPort) {
+    public NodeSequencerService(String sequencerHost, int sequencerPort, boolean debug) {
         String target = sequencerHost + ":" + sequencerPort;
         this.channel = ManagedChannelBuilder.forTarget(target).usePlaintext().build();
         this.stub = SequencerServiceGrpc.newBlockingStub(channel);
+        this.debug = debug;
     }
 
     public SequencerServiceGrpc.SequencerServiceBlockingStub getStub() {
@@ -26,6 +28,10 @@ public class NodeSequencerService {
     }
 
     public BroadcastResponse broadcast(Transaction transaction) {
+
+        if (debug) {
+            System.err.println("[DEBUG] Sending transaction to sequencer");
+        }
 
         BroadcastRequest request = BroadcastRequest.newBuilder()
             .setTransaction(transaction)
@@ -40,9 +46,13 @@ public class NodeSequencerService {
     public void shutdown() {
         try {
             channel.shutdown().awaitTermination(5, TimeUnit.SECONDS);
-            System.out.println("Sequencer connection closed successfully");
+            if (debug) {
+                System.err.println("[DEBUG] Sequencer connection closed successfully");
+            }
         } catch (InterruptedException e) {
-            System.err.println("Error during sequencer shutdown: " + e.getMessage());
+            if (debug) {
+                System.err.println("[DEBUG] Error during sequencer shutdown: " + e.getMessage());
+            }
             channel.shutdownNow();
         }
     }
