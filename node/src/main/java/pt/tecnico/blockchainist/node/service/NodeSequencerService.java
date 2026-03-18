@@ -4,6 +4,8 @@ import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import pt.tecnico.blockchainist.contract.BroadcastRequest;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
+import pt.tecnico.blockchainist.contract.DeliverBlockRequest;
+import pt.tecnico.blockchainist.contract.DeliverBlockResponse;
 import pt.tecnico.blockchainist.contract.SequencerServiceGrpc;
 
 import pt.tecnico.blockchainist.contract.Transaction;
@@ -15,6 +17,7 @@ public class NodeSequencerService {
     private final ManagedChannel channel;
     private final SequencerServiceGrpc.SequencerServiceBlockingStub stub;
     private final boolean debug;
+    private Thread requestBlockThread;
 
     public NodeSequencerService(String sequencerHost, int sequencerPort, boolean debug) {
         String target = sequencerHost + ":" + sequencerPort;
@@ -40,10 +43,33 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
+    public void deliverBlock() { //mudar este nome confuso
+
+        requestBlockThread = new Thread(() -> {
+            while(!Thread.currentThread().isInterrupted()) {
+
+                try {
+                DeliverBlockRequest request = DeliverBlockRequest.newBuilder().build();
+                stub.deliverBlock(request);
+                Thread.sleep(1000); // AJUSTAR
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break; //end thread
+                }
+
+            }
+        });
+        requestBlockThread.setDaemon(true);
+        requestBlockThread.start();
+    }
+
     /**
      * Shutdown the channel to the sequencer gracefully.
      */
     public void shutdown() {
+        if (requestBlockThread != null) {
+            requestBlockThread.interrupt();
+        }
         try {
             channel.shutdown().awaitTermination(5, TimeUnit.SECONDS);
             if (debug) {

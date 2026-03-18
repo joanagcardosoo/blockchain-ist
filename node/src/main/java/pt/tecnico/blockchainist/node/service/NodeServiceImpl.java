@@ -45,6 +45,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
+    public NodeSequencerService getNodeSequencerService() {
+        return nodeSequencerService;
+    }
+
     @Override
     public void createWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
         try {
@@ -76,6 +80,37 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             CreateWalletResponse response = CreateWalletResponse.newBuilder().build();
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+            
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
+        } catch (InterruptedException e) {
+            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
+        } catch (Exception e) {
+            if (debug) {
+                System.err.println("[DEBUG] Error during createWallet: " + e.getMessage());
+                e.printStackTrace();
+            }
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    //@Override
+    public void newCreateWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
+        try {
+            if (debug) {
+                System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
+            }
+
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
+            // Create the transaction
+            Transaction transaction = nodeState.createCreateWalletTransaction(request);
+
+            // Send transaction to sequencer
+            nodeSequencerService.broadcast(transaction);
             
         } catch (IllegalArgumentException e) {
             responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
@@ -239,4 +274,5 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
     }
+
 }
