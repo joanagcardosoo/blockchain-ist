@@ -45,7 +45,7 @@ public class NodeMain {
         nodeService = new NodeServiceImpl(organization, sequencerHost, sequencerPort, debugFlag);
 
         // Create a new server to listen on port.
-        server = ServerBuilder.forPort(port).addService(nodeService).build();
+        server = ServerBuilder.forPort(port).addService(nodeService).build(); 
         
         // Add shutdown hook to clean up resources
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -69,6 +69,15 @@ public class NodeMain {
             if (debug) {
                 System.err.println("[DEBUG] Server started on port " + port);
             }
+
+            // TODO: qualquer coisa para prever quando o no entra a meio ("descarregar" todos os blocos)
+
+            // invocar metodo thread no node sequencer
+            nodeService.getNodeSequencerService().deliverBlock();
+            if (debug) {
+                System.err.println("[DEBUG] Node started polling for blocks.");
+            }
+
             // Do not exit the main thread. Wait until server is terminated.
             server.awaitTermination();
         } catch (Exception e) {
