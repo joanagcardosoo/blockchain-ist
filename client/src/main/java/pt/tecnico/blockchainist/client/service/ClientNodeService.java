@@ -2,6 +2,7 @@ package pt.tecnico.blockchainist.client.service;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.stub.StreamObserver;
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.CreateWalletResponse;
 import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
@@ -17,16 +18,22 @@ import pt.tecnico.blockchainist.contract.NodeServiceGrpc;
 public class ClientNodeService {
 
     private final ManagedChannel channel;
-    private final NodeServiceGrpc.NodeServiceBlockingStub stub;
+    private final NodeServiceGrpc.NodeServiceBlockingStub blockingStub;
+    private final NodeServiceGrpc.NodeServiceStub nonBlockingStub;
 
     public ClientNodeService(String nodeHost, int nodePort, String organization) {
         String target = nodeHost + ":" + nodePort;
         this.channel = ManagedChannelBuilder.forTarget(target).usePlaintext().build();
-        this.stub = NodeServiceGrpc.newBlockingStub(channel);
+        this.blockingStub = NodeServiceGrpc.newBlockingStub(channel);
+        this.nonBlockingStub = NodeServiceGrpc.newStub(channel);
     }
 
-    public NodeServiceGrpc.NodeServiceBlockingStub getStub() {
-        return stub;
+    public NodeServiceGrpc.NodeServiceBlockingStub getBlockingStub() {
+        return blockingStub;
+    }
+
+    public NodeServiceGrpc.NodeServiceStub getNonBlockingStub() {
+        return nonBlockingStub;
     }
 
     public void shutdown() {
@@ -41,7 +48,17 @@ public class ClientNodeService {
             .setNodeDelay(nodeDelay)
             .build();
 
-        return stub.createWallet(request);
+        return blockingStub.createWallet(request);
+    }
+
+    public void createWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<CreateWalletResponse> observer) {
+        CreateWalletRequest request = CreateWalletRequest.newBuilder()
+            .setUserId(userId)
+            .setWalletId(walletId)
+            .setNodeDelay(nodeDelay)
+            .build();
+
+        nonBlockingStub.createWallet(request, observer);
     }
 
     public DeleteWalletResponse deleteWallet(String userId, String walletId, Integer nodeDelay) {
@@ -52,7 +69,17 @@ public class ClientNodeService {
             .setNodeDelay(nodeDelay)
             .build();
 
-        return stub.deleteWallet(request);
+        return blockingStub.deleteWallet(request);
+    }
+
+    public void deleteWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<DeleteWalletResponse> observer) {
+        DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
+            .setUserId(userId)
+            .setWalletId(walletId)
+            .setNodeDelay(nodeDelay)
+            .build();
+
+        nonBlockingStub.deleteWallet(request, observer);
     }
 
     public ReadBalanceResponse readBalance(String walletId, Integer nodeDelay) {
@@ -62,7 +89,16 @@ public class ClientNodeService {
             .setNodeDelay(nodeDelay)
             .build();
 
-        return stub.readBalance(request);
+        return blockingStub.readBalance(request);
+    }
+
+    public void readBalanceNonBlocking(String walletId, Integer nodeDelay, StreamObserver<ReadBalanceResponse> observer) {
+        ReadBalanceRequest request = ReadBalanceRequest.newBuilder()
+            .setWalletId(walletId)
+            .setNodeDelay(nodeDelay)
+            .build();
+
+        nonBlockingStub.readBalance(request, observer);
     }
 
     public TransferResponse transfer(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay) {
@@ -76,7 +112,20 @@ public class ClientNodeService {
             .setNodeDelay(nodeDelay)
             .build();
 
-        return stub.transfer(request);
+        return blockingStub.transfer(request);
+    }
+
+    public void transferNonBlocking(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay, StreamObserver<TransferResponse> observer) {
+
+        TransferRequest request = TransferRequest.newBuilder()
+            .setSrcUserId(sourceUserId)
+            .setSrcWalletId(sourceWalletId)
+            .setDstWalletId(destinationWalletId)
+            .setValue(amount)
+            .setNodeDelay(nodeDelay)
+            .build();
+
+        nonBlockingStub.transfer(request, observer);
     }
 
     public GetBlockchainStateResponse getBlockchainState() {
@@ -84,7 +133,15 @@ public class ClientNodeService {
         GetBlockchainStateRequest request = GetBlockchainStateRequest.newBuilder()
             .build();
 
-        return stub.getBlockchainState(request);
+        return blockingStub.getBlockchainState(request);
+    }
+
+    public void getBlockchainStateNonBlocking(StreamObserver<GetBlockchainStateResponse> observer) {
+
+        GetBlockchainStateRequest request = GetBlockchainStateRequest.newBuilder()
+            .build();
+
+        nonBlockingStub.getBlockchainState(request, observer);
     }
 
 }

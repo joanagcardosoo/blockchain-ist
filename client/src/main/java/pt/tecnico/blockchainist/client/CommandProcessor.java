@@ -14,6 +14,7 @@ import pt.tecnico.blockchainist.contract.GetBlockchainStateResponse;
 import pt.tecnico.blockchainist.contract.Transaction;
 import io.grpc.StatusRuntimeException;
 import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
 
 public class CommandProcessor {
 
@@ -133,13 +134,38 @@ public class CommandProcessor {
         if (debug) {
             System.err.println("[DEBUG] Sending createWallet request for user: " + userId + ", wallet: " + walletId);
         }
+        if (!isBlocking) {
+            try {
+                CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
+                System.out.println("OK " + commandNumber + response);
+            } catch (StatusRuntimeException e) {
+                Status status = e.getStatus();
+                System.err.println(status.getDescription());
+            }
+        } else {
+            nodeService.createWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<CreateWalletResponse>() { 
+                
+                @Override
+                public void onNext(CreateWalletResponse response) {
+                    System.out.println("OK " + commandNumber + response);
+                }
 
-        try {
-            CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
-            System.out.println("OK " + commandNumber + response);
-        } catch (StatusRuntimeException e) {
-            Status status = e.getStatus();
-            System.err.println(status.getDescription());
+                @Override
+                public void onError(Throwable t) {
+                    if (t instanceof StatusRuntimeException) {
+                        StatusRuntimeException e = (StatusRuntimeException) t;
+                        Status status = e.getStatus();
+                        System.err.println(status.getDescription());
+                    }
+                    else {
+                        System.err.println(t.getMessage());
+                    }
+                }
+
+                @Override
+                public void onCompleted() {
+                }
+            });
         }
     }
 
@@ -159,12 +185,39 @@ public class CommandProcessor {
             System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
         }
 
-        try {
-            DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
-            System.out.println("OK " + commandNumber + response);
-        } catch (StatusRuntimeException e) {
-            Status status = e.getStatus();
-            System.err.println(status.getDescription());
+        if (!isBlocking) {
+            try {
+                DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
+                System.out.println("OK " + commandNumber + response);
+            } catch (StatusRuntimeException e) {
+                Status status = e.getStatus();
+                System.err.println(status.getDescription());
+            }
+        } else {
+            nodeService.deleteWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<DeleteWalletResponse>() {
+                
+                @Override
+                public void onNext(DeleteWalletResponse response) {
+                    System.out.println("OK " + commandNumber + response);
+                }
+
+                @Override
+                public void onError(Throwable t) {
+                    if (t instanceof StatusRuntimeException) {
+                        StatusRuntimeException e = (StatusRuntimeException) t;
+                        Status status = e.getStatus();
+                        System.err.println(status.getDescription());
+                    }
+                    else {
+                        System.err.println(t.getMessage());
+                    }
+
+                }
+
+                @Override
+                public void onCompleted() {
+                }
+            });
         }
     }
 
@@ -182,13 +235,39 @@ public class CommandProcessor {
         if (debug) {
             System.err.println("[DEBUG] Sending readBalance request for wallet: " + walletId);
         }
+        
+        if (isBlocking) {
+            try {
+                ReadBalanceResponse response = nodeService.readBalance(walletId, nodeDelay);
+                System.out.println("OK " + commandNumber + "\n" + response.getBalance());
+            } catch (StatusRuntimeException e) {
+                Status status = e.getStatus();
+                System.err.println(status.getDescription());
+            }
+        } else {
+            nodeService.readBalanceNonBlocking(walletId, nodeDelay, new StreamObserver<ReadBalanceResponse>() {
+                
+                @Override
+                public void onNext(ReadBalanceResponse response) {
+                    System.out.println("OK " + commandNumber + "\n" + response.getBalance());
+                }
 
-        try {
-            ReadBalanceResponse response = nodeService.readBalance(walletId, nodeDelay);
-            System.out.println("OK " + commandNumber + "\n" + response.getBalance());
-        } catch (StatusRuntimeException e) {
-            Status status = e.getStatus();
-            System.err.println(status.getDescription());
+                @Override
+                public void onError(Throwable t) {
+                    if (t instanceof StatusRuntimeException) {
+                        StatusRuntimeException e = (StatusRuntimeException) t;
+                        Status status = e.getStatus();
+                        System.err.println(status.getDescription());
+                    }
+                    else {
+                        System.err.println(t.getMessage());
+                    }
+                }
+
+                @Override
+                public void onCompleted() {
+                }
+            });
         }
     }
 
@@ -209,13 +288,34 @@ public class CommandProcessor {
         if (debug) {
             System.err.println("[DEBUG] Sending transfer request from " + sourceWalletId + " to " + destinationWalletId + ", amount: " + amount);
         }
+        if (isBlocking) {
+            try {
+                TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
+                System.out.println("OK " + commandNumber + response);
+            } catch (StatusRuntimeException e) {
+                Status status = e.getStatus();
+                System.err.println(status.getDescription());
+            }
+        } else {
+            nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, new StreamObserver<TransferResponse>() {
+                @Override
+                public void onNext(TransferResponse response) {
+                    System.out.println("OK " + commandNumber + response);
+                }
 
-        try {
-            TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
-            System.out.println("OK " + commandNumber + response);
-        } catch (StatusRuntimeException e) {
-            Status status = e.getStatus();
-            System.err.println(status.getDescription());
+                @Override
+                public void onError(Throwable t) {
+                    if (t instanceof StatusRuntimeException) {
+                        StatusRuntimeException e = (StatusRuntimeException) t;
+                        Status status = e.getStatus();
+                        System.err.println(status.getDescription());
+                    }
+                }
+
+                @Override
+                public void onCompleted() {
+                }
+            });
         }
     }
 
