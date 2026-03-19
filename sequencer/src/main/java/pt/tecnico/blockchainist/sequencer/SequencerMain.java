@@ -7,6 +7,9 @@ import pt.tecnico.blockchainist.sequencer.service.SequencerServiceImpl;
 
 public class SequencerMain {
 
+	private static final int DEFAULT_BLOCK_SIZE = 4;
+	private static final int DEFAULT_BLOCK_TIME_SECONDS = 5;
+
     public static void main(String[] args) {
 
         // Parse arguments
@@ -26,27 +29,61 @@ public class SequencerMain {
 		}
 
 		// Check arguments.
-		if (args.length < 1 + argOffset) {
+		if (args.length < 1 + argOffset || args.length > 3 + argOffset) {
 			System.err.println("Argument(s) missing!");
-			System.err.println("Usage: SequencerMain [-debug] <port>");
+			System.err.println("Usage: SequencerMain [-debug] <port> [blockSize] [blockTimeSeconds]");
 			return;
 		}
 
-        int port = Integer.valueOf(args[argOffset]);
-		final BindableService impl = new SequencerServiceImpl(debugFlag);
+		int port;
+		int blockSizeLimit = DEFAULT_BLOCK_SIZE;
+		int blockTimeLimitSeconds = DEFAULT_BLOCK_TIME_SECONDS;
+
+		try {
+			port = Integer.parseInt(args[argOffset]);
+
+			if (args.length >= argOffset + 2) {
+				blockSizeLimit = Integer.parseInt(args[argOffset + 1]);
+			}
+			if (args.length >= argOffset + 3) {
+				blockTimeLimitSeconds = Integer.parseInt(args[argOffset + 2]);
+			}
+		} catch (NumberFormatException e) {
+			System.err.println("Invalid numeric argument: " + e.getMessage());
+			System.err.println("Usage: SequencerMain [-debug] <port> [blockSize] [blockTimeSeconds]");
+			return;
+		}
+
+		if (blockSizeLimit <= 0 || blockTimeLimitSeconds <= 0) {
+			System.err.println("Block size and block time must be positive integers.");
+			return;
+		}
+
+		final SequencerServiceImpl impl = new SequencerServiceImpl(debugFlag, blockSizeLimit, blockTimeLimitSeconds);
+		final BindableService bindableService = impl;
 
         // Create a new server to listen on port.
-        Server server = ServerBuilder.forPort(port).addService(impl).build();
+		Server server = ServerBuilder.forPort(port).addService(bindableService).build();
+
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			impl.shutdown();
+			server.shutdown();
+		}));
+
         // Start the server.
         try {
             server.start();
             if (debugFlag) {
-                System.err.println("[DEBUG] Sequencer started on port " + port);
+				System.err.println("[DEBUG] Sequencer started on port " + port
+					+ " with blockSize=" + blockSizeLimit
+					+ " blockTimeSeconds=" + blockTimeLimitSeconds);
             }
             // Do not exit the main thread. Wait until server is terminated.
             server.awaitTermination();
         } catch (Exception e) {
             System.err.println("Sequencer failed: " + e.getMessage());
+		} finally {
+			impl.shutdown();
         }
     }
     
