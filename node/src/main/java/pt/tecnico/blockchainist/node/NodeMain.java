@@ -70,7 +70,7 @@ public class NodeMain {
                 System.err.println("[DEBUG] Server started on port " + port);
             }
 
-            // qualquer coisa para prever quando o no entra a meio ("descarregar" todos os blocos)
+            // TODO: qualquer coisa para prever quando o no entra a meio ("descarregar" todos os blocos)
 
             // invocar metodo thread no node sequencer
             nodeService.getNodeSequencerService().deliverBlock();

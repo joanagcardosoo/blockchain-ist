@@ -110,7 +110,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
 
             // Send transaction to sequencer
-            nodeSequencerService.broadcast(transaction);
+            nodeSequencerService.broadcast(transaction); //  verificar que nao preciso da resposta
             
         } catch (IllegalArgumentException e) {
             responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
