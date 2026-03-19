@@ -134,7 +134,7 @@ public class CommandProcessor {
         if (debug) {
             System.err.println("[DEBUG] Sending createWallet request for user: " + userId + ", wallet: " + walletId);
         }
-        if (!isBlocking) {
+        if (isBlocking) {
             try {
                 CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
                 System.out.println("OK " + commandNumber + response);
@@ -185,7 +185,7 @@ public class CommandProcessor {
             System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
         }
 
-        if (!isBlocking) {
+        if (isBlocking) {
             try {
                 DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
                 System.out.println("OK " + commandNumber + response);
