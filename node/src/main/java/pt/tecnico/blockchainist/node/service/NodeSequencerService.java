@@ -1,5 +1,7 @@
 package pt.tecnico.blockchainist.node.service;
 
+import pt.tecnico.blockchainist.node.domain.NodeState;
+
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import pt.tecnico.blockchainist.contract.BroadcastRequest;
@@ -9,6 +11,7 @@ import pt.tecnico.blockchainist.contract.DeliverBlockResponse;
 import pt.tecnico.blockchainist.contract.SequencerServiceGrpc;
 
 import pt.tecnico.blockchainist.contract.Transaction;
+import pt.tecnico.blockchainist.contract.Block;
 
 import java.util.concurrent.TimeUnit;
 
@@ -16,13 +19,15 @@ public class NodeSequencerService {
 
     private final ManagedChannel channel;
     private final SequencerServiceGrpc.SequencerServiceBlockingStub stub;
+    NodeState nodeState;
     private final boolean debug;
     private Thread requestBlockThread;
 
-    public NodeSequencerService(String sequencerHost, int sequencerPort, boolean debug) {
+    public NodeSequencerService(String sequencerHost, int sequencerPort, NodeState nodeState, boolean debug) {
         String target = sequencerHost + ":" + sequencerPort;
         this.channel = ManagedChannelBuilder.forTarget(target).usePlaintext().build();
         this.stub = SequencerServiceGrpc.newBlockingStub(channel);
+        this.nodeState = nodeState;
         this.debug = debug;
     }
 
@@ -50,7 +55,16 @@ public class NodeSequencerService {
 
                 try {
                 DeliverBlockRequest request = DeliverBlockRequest.newBuilder().build();
-                stub.deliverBlock(request);
+
+                DeliverBlockResponse deliverBlockResponse = stub.deliverBlock(request);
+                Block block = deliverBlockResponse.getBlock();
+                int blockSequenceNumber = deliverBlockResponse.getBlockSequenceNumber();
+
+                nodeState.addPendingBlock(blockSequenceNumber, block);
+
+                // execute transactions in ordered blocks and then notifying client threads
+                nodeState.executePendingBlocks();
+
                 Thread.sleep(1000); // AJUSTAR
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();

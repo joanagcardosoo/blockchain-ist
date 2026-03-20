@@ -34,7 +34,7 @@ public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceI
             int sequenceNumber = blockchainState.getSequenceNumber();
             
 
-            BroadcastResponse response = BroadcastResponse.newBuilder().setSequenceNumber(sequenceNumber).build(); // orbigado a dar resposta?
+            BroadcastResponse response = BroadcastResponse.newBuilder().setTransactionSequenceNumber(sequenceNumber).build(); // orbigado a dar resposta?
             responseObserver.onNext(response);
             responseObserver.onCompleted();
 

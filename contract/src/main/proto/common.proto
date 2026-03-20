@@ -28,6 +28,7 @@ message TransferRequest {
 }
 
 message Transaction {
+  // int32 transaction_sequence_number = 1
   oneof operation {
     CreateWalletRequest create_wallet = 1;
     DeleteWalletRequest delete_wallet = 2;

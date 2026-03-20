@@ -32,11 +32,11 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     NodeSequencerService nodeSequencerService;
     boolean debug;
 
-    public NodeServiceImpl(String organization, String sequencerHost, int sequencerPort, boolean debug) {
-        this.nodeState = new NodeState(debug);
+    public NodeServiceImpl(String organization, NodeSequencerService nodeSequencerService, NodeState nodeState, boolean debug) {
         this.organization = organization;
         this.debug = debug;
-        nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort, debug);
+        this.nodeState = nodeState;
+        this.nodeSequencerService = nodeSequencerService;
     }
 
     public void shutdown() {
@@ -49,8 +49,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         return nodeSequencerService;
     }
 
-    @Override
-    public void createWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
+    //@Override
+    public void oldCreateWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
         try {
             if (debug) {
                 System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
@@ -66,7 +66,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
-            int sequenceNumber = broadcastResponse.getSequenceNumber();
+            int sequenceNumber = broadcastResponse.getTransactionSequenceNumber();
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -94,8 +94,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
-    //@Override
-    public void newCreateWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
+    @Override
+    public void createWallet(CreateWalletRequest request, StreamObserver<CreateWalletResponse> responseObserver) {
         try {
             if (debug) {
                 System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
@@ -110,7 +110,15 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
 
             // Send transaction to sequencer
-            nodeSequencerService.broadcast(transaction); //  verificar que nao preciso da resposta
+            BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+            int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
+
+            // Wait for this transaction to be executed
+            nodeState.waitForTransactionExecution(transactionSequenceNumber);
+
+            CreateWalletResponse response = CreateWalletResponse.newBuilder().build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
             
         } catch (IllegalArgumentException e) {
             responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
@@ -125,8 +133,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
-    @Override
-    public void deleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
+    //@Override
+    public void oldDeleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
         try {
             String userId = request.getUserId();
             String walletId = request.getWalletId();
@@ -145,7 +153,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
-            int sequenceNumber = broadcastResponse.getSequenceNumber();
+            int sequenceNumber = broadcastResponse.getTransactionSequenceNumber();
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -175,7 +183,46 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     }
 
     @Override
-    public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+    public void deleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
+        try {
+            if (debug) {
+                System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
+            }
+
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
+            // Create the transaction
+            Transaction transaction = nodeState.createDeleteWalletTransaction(request);
+
+            // Send transaction to sequencer
+            BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+            int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
+
+            // Wait for this transaction to be executed
+            nodeState.waitForTransactionExecution(transactionSequenceNumber);
+
+            DeleteWalletResponse response = DeleteWalletResponse.newBuilder().build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+            
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
+        } catch (InterruptedException e) {
+            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
+        } catch (Exception e) {
+            if (debug) {
+                System.err.println("[DEBUG] Error during deleteWallet: " + e.getMessage());
+                e.printStackTrace();
+            }
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    //@Override
+    public void oldTransfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
         try {
             String srcWalletId = request.getSrcWalletId();
             String dstWalletId = request.getDstWalletId();
@@ -202,7 +249,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
-            int sequenceNumber = broadcastResponse.getSequenceNumber();
+            int sequenceNumber = broadcastResponse.getTransactionSequenceNumber();
 
             // Add to pending transactions
             nodeState.addPendingTransaction(sequenceNumber, transaction);
@@ -220,6 +267,56 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             responseObserver.onError(NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (IllegalStateException e) {
             responseObserver.onError(FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+        } catch (InterruptedException e) {
+            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
+        } catch (Exception e) {
+            if (debug) {
+                System.err.println("[DEBUG] Error during transfer: " + e.getMessage());
+                e.printStackTrace();
+            }
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+            String srcWalletId = request.getSrcWalletId();
+            String dstWalletId = request.getDstWalletId();
+            Long amount = request.getValue();
+            
+            if (amount <= 0) { // FAZER AQUI OU NO SEQUENCER
+                responseObserver.onError(INVALID_ARGUMENT
+                    .withDescription("Transfer amount must be positive")
+                    .asRuntimeException());
+                return;
+            }
+
+        try {
+            if (debug) {
+                System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
+            }
+
+            // Apply node delay
+            if (request.getNodeDelay() > 0) {
+                Thread.sleep(request.getNodeDelay());
+            }
+
+            // Create the transaction
+            Transaction transaction = nodeState.createTransferTransaction(request);
+
+            // Send transaction to sequencer
+            BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+            int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
+
+            // Wait for this transaction to be executed
+            nodeState.waitForTransactionExecution(transactionSequenceNumber);
+
+            TransferResponse response = TransferResponse.newBuilder().build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+            
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
         } catch (InterruptedException e) {
             responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
         } catch (Exception e) {

@@ -1,5 +1,8 @@
 package pt.tecnico.blockchainist.node;
 
+import pt.tecnico.blockchainist.node.domain.NodeState;
+
+import pt.tecnico.blockchainist.node.service.NodeSequencerService;
 import pt.tecnico.blockchainist.node.service.NodeServiceImpl;
 
 import io.grpc.Server;
@@ -8,7 +11,9 @@ import io.grpc.ServerBuilder;
 public class NodeMain {
 
     private static int port;
+    private static NodeState nodeState;
     private static NodeServiceImpl nodeService;
+    private static NodeSequencerService nodeSequencerService;
     private static Server server;
     private static boolean debug = false;
     
@@ -42,7 +47,10 @@ public class NodeMain {
         String sequencerHost = args[argOffset + 2].split(":")[0];
         int sequencerPort = Integer.parseInt(args[argOffset + 2].split(":")[1]);
 
-        nodeService = new NodeServiceImpl(organization, sequencerHost, sequencerPort, debugFlag);
+
+        nodeState = new NodeState(debug);
+        nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort, nodeState, debug);
+        nodeService = new NodeServiceImpl(organization, nodeSequencerService, nodeState, debug);
 
         // Create a new server to listen on port.
         server = ServerBuilder.forPort(port).addService(nodeService).build(); 
