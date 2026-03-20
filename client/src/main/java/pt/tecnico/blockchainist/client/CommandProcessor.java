@@ -42,10 +42,6 @@ public class CommandProcessor {
         this.debug = debug;
     }
 
-    // todo: se o no a que se fez o pedido nao tiver on, fazer o pedido automaticamente ao no seguinte
-    // Nós dizemos ao stub: "Tens X segundos para me dar uma resposta. Se o tempo esgotar
-    // eu assumo que morreste." O gRPC atira uma exceção Status.DEADLINE_EXCEEDED.
-
     void userInputLoop() {
 
         Scanner scanner = new Scanner(System.in);
@@ -148,7 +144,9 @@ public class CommandProcessor {
                 } catch (StatusRuntimeException e) {
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         currentNode = (currentNode + 1) % this.nodes.size();
                     } else {
                         System.err.println(status.getDescription());
@@ -156,7 +154,7 @@ public class CommandProcessor {
                     }
                 }
             }
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
         } else {
             createAsyncRetry(userId, walletId, nodeDelay, nodeIndex, commandNumber, 0);
         }
@@ -164,7 +162,7 @@ public class CommandProcessor {
 
     private void createAsyncRetry(String userId, String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
         if (attempt >= this.nodes.size()) {
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
             return;
         }
 
@@ -173,7 +171,7 @@ public class CommandProcessor {
             
             @Override
             public void onNext(CreateWalletResponse response) {
-                System.out.println("OK " + commandNumber + response);
+                System.out.println("\nOK " + commandNumber + response);
             }
 
             @Override
@@ -182,7 +180,9 @@ public class CommandProcessor {
                     StatusRuntimeException e = (StatusRuntimeException) t;
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         int nextNode = (currentNode + 1) % nodes.size();
                         createAsyncRetry(userId, walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
                     } else {
@@ -225,7 +225,9 @@ public class CommandProcessor {
                 } catch (StatusRuntimeException e) {
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         currentNode = (currentNode + 1) % this.nodes.size();
                     } else {
                         System.err.println(status.getDescription());
@@ -233,7 +235,9 @@ public class CommandProcessor {
                     }
                 }
             }
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
         } else {
             deleteAsyncRetry(userId, walletId, nodeDelay, nodeIndex, commandNumber, 0);
         }
@@ -241,7 +245,9 @@ public class CommandProcessor {
 
     private void deleteAsyncRetry(String userId, String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
         if (attempt >= this.nodes.size()) {
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
             return;
         }
 
@@ -250,7 +256,7 @@ public class CommandProcessor {
             
             @Override
             public void onNext(DeleteWalletResponse response) {
-                System.out.println("OK " + commandNumber + response);
+                System.out.println("\nOK " + commandNumber + response);
             }
 
             @Override
@@ -259,7 +265,9 @@ public class CommandProcessor {
                     StatusRuntimeException e = (StatusRuntimeException) t;
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         int nextNode = (currentNode + 1) % nodes.size();
                         deleteAsyncRetry(userId, walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
                     } else {
@@ -301,7 +309,9 @@ public class CommandProcessor {
                 } catch (StatusRuntimeException e) {
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         currentNode = (currentNode + 1) % this.nodes.size();
                     } else {
                         System.err.println(status.getDescription());
@@ -309,7 +319,9 @@ public class CommandProcessor {
                     }
                 }
             }
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
         } else {
             balanceAsyncRetry(walletId, nodeDelay, nodeIndex, commandNumber, 0);
         }
@@ -317,7 +329,9 @@ public class CommandProcessor {
 
     private void balanceAsyncRetry(String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
         if (attempt >= this.nodes.size()) {
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
             return;
         }
 
@@ -326,7 +340,7 @@ public class CommandProcessor {
             
             @Override
             public void onNext(ReadBalanceResponse response) {
-                System.out.println("OK " + commandNumber + "\n" + response.getBalance());
+                System.out.println("\nOK " + commandNumber + "\n" + response.getBalance());
             }
 
             @Override
@@ -335,7 +349,9 @@ public class CommandProcessor {
                     StatusRuntimeException e = (StatusRuntimeException) t;
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         int nextNode = (currentNode + 1) % nodes.size();
                         balanceAsyncRetry(walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
                     } else {
@@ -380,7 +396,9 @@ public class CommandProcessor {
                 } catch (StatusRuntimeException e) {
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         currentNode = (currentNode + 1) % this.nodes.size();
                     } else {
                         System.err.println(status.getDescription());
@@ -388,7 +406,9 @@ public class CommandProcessor {
                     }
                 }
             }
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
         } else {
             transferAsyncRetry(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, nodeIndex, commandNumber, 0);
         }
@@ -396,7 +416,9 @@ public class CommandProcessor {
 
     private void transferAsyncRetry(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
         if (attempt >= this.nodes.size()) {
-            System.err.println("ERRO: Todos os nós falharam ou estão inacessíveis.");
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
             return;
         }
 
@@ -404,7 +426,7 @@ public class CommandProcessor {
         nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, new StreamObserver<TransferResponse>() {
             @Override
             public void onNext(TransferResponse response) {
-                System.out.println("OK " + commandNumber + response);
+                System.out.println("\nOK " + commandNumber + response);
             }
 
             @Override
@@ -413,7 +435,9 @@ public class CommandProcessor {
                     StatusRuntimeException e = (StatusRuntimeException) t;
                     Status status = e.getStatus();
                     if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
-                        System.err.println("Nó " + currentNode + " falhou ou não respondeu. A tentar o próximo...");
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
                         int nextNode = (currentNode + 1) % nodes.size();
                         transferAsyncRetry(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, nextNode, commandNumber, attempt + 1);
                     } else {
