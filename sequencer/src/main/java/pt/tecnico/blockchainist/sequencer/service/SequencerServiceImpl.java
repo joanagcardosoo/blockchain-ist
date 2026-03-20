@@ -6,6 +6,8 @@ import pt.tecnico.blockchainist.contract.BroadcastRequest;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
 import pt.tecnico.blockchainist.contract.DeliverBlockRequest;
 import pt.tecnico.blockchainist.contract.DeliverBlockResponse;
+import pt.tecnico.blockchainist.contract.DeliverCurrentBlockIndexRequest;
+import pt.tecnico.blockchainist.contract.DeliverCurrentBlockIndexResponse;
 import pt.tecnico.blockchainist.contract.Block;
 import io.grpc.stub.StreamObserver;
 
@@ -77,5 +79,26 @@ public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceI
         }
 
     }
+
+    @Override
+    public void deliverCurrentBlockIndex(DeliverCurrentBlockIndexRequest request, StreamObserver<DeliverCurrentBlockIndexResponse> responseObserver) {
+
+        try {
+
+            if (debug) {
+                System.err.println("[DEBUG] Received DeliverCurrentBlockIndex request from node");
+            }
+
+            int currentBlockIndex = blockchainState.getNextBlockIndex();
+
+            DeliverCurrentBlockIndexResponse response = DeliverCurrentBlockIndexResponse.newBuilder().setCurrentBlockIndex(currentBlockIndex).build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+
+        } catch (Exception e) {
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
 
 }
