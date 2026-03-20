@@ -3,6 +3,9 @@ package pt.tecnico.blockchainist.client.service;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.stub.StreamObserver;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
+import java.util.concurrent.TimeUnit;
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.CreateWalletResponse;
 import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
@@ -16,6 +19,7 @@ import pt.tecnico.blockchainist.contract.GetBlockchainStateResponse;
 import pt.tecnico.blockchainist.contract.NodeServiceGrpc;
 
 public class ClientNodeService {
+    private static final int TIMEOUT_MARGIN = 15;
 
     private final ManagedChannel channel;
     private final NodeServiceGrpc.NodeServiceBlockingStub blockingStub;
@@ -45,20 +49,22 @@ public class ClientNodeService {
         CreateWalletRequest request = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        return blockingStub.createWallet(request);
+        return attachDelay(blockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .createWallet(request);
     }
 
     public void createWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<CreateWalletResponse> observer) {
         CreateWalletRequest request = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        nonBlockingStub.createWallet(request, observer);
+        attachDelay(nonBlockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .createWallet(request, observer);
     }
 
     public DeleteWalletResponse deleteWallet(String userId, String walletId, Integer nodeDelay) {
@@ -66,53 +72,57 @@ public class ClientNodeService {
         DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        return blockingStub.deleteWallet(request);
+        return attachDelay(blockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .deleteWallet(request);
     }
 
     public void deleteWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<DeleteWalletResponse> observer) {
         DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        nonBlockingStub.deleteWallet(request, observer);
+        attachDelay(nonBlockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + 3, TimeUnit.SECONDS)
+                .deleteWallet(request, observer);
     }
 
     public ReadBalanceResponse readBalance(String walletId, Integer nodeDelay) {
 
         ReadBalanceRequest request = ReadBalanceRequest.newBuilder()
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        return blockingStub.readBalance(request);
+        return attachDelay(blockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .readBalance(request);
     }
 
     public void readBalanceNonBlocking(String walletId, Integer nodeDelay, StreamObserver<ReadBalanceResponse> observer) {
         ReadBalanceRequest request = ReadBalanceRequest.newBuilder()
             .setWalletId(walletId)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        nonBlockingStub.readBalance(request, observer);
+        attachDelay(nonBlockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .readBalance(request, observer);
     }
 
     public TransferResponse transfer(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay) {
-
 
         TransferRequest request = TransferRequest.newBuilder()
             .setSrcUserId(sourceUserId)
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        return blockingStub.transfer(request);
+        return attachDelay(blockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .transfer(request);
     }
 
     public void transferNonBlocking(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay, StreamObserver<TransferResponse> observer) {
@@ -122,10 +132,11 @@ public class ClientNodeService {
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
-            .setNodeDelay(nodeDelay)
             .build();
 
-        nonBlockingStub.transfer(request, observer);
+        attachDelay(nonBlockingStub, nodeDelay)
+                .withDeadlineAfter(nodeDelay + TIMEOUT_MARGIN, TimeUnit.SECONDS)
+                .transfer(request, observer);
     }
 
     public GetBlockchainStateResponse getBlockchainState() {
@@ -142,6 +153,13 @@ public class ClientNodeService {
             .build();
 
         nonBlockingStub.getBlockchainState(request, observer);
+    }
+
+    private <T extends io.grpc.stub.AbstractStub<T>> T attachDelay(T stub, Integer delay) {
+        Metadata metadata = new Metadata();
+        Metadata.Key<String> delayKey = Metadata.Key.of("node_delay", Metadata.ASCII_STRING_MARSHALLER);
+        metadata.put(delayKey, String.valueOf(delay));
+        return stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(metadata));
     }
 
 }

@@ -99,7 +99,7 @@ public class BlockchainState {
             closeCurrentBlock("timer expired");
         }
     }
-
+  
     private void closeCurrentBlock(String reason) {
         Block closedBlock = Block.newBuilder()
             .setIndex(nextBlockIndex)

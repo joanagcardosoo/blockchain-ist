@@ -15,7 +15,6 @@ message DeleteWalletResponse {}
 
 message ReadBalanceRequest {
   string walletId = 1;
-  int32 nodeDelay = 2;
 }
 
 message ReadBalanceResponse {

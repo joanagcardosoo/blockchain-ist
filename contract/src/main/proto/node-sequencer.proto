@@ -14,11 +14,11 @@ message BroadcastRequest {
 }
 
 message BroadcastResponse {
-  int32 sequence_number = 1;
+  int32 transaction_sequence_number = 1;
 }
 
 message DeliverTransactionRequest {
-  int32 sequence_number = 1;
+  int32 transaction_sequence_number = 1;
 }
 
 message DeliverTransactionResponse {
@@ -26,17 +26,15 @@ message DeliverTransactionResponse {
 }
 
 message DeliverBlockRequest {
-  // numero do bloco
+  int32 block_index = 1;
 }
 
 message DeliverBlockResponse {
   Block block = 1;
-  // numero do bloco
 }
 
 service SequencerService {
   rpc Broadcast(BroadcastRequest) returns (BroadcastResponse);
   rpc DeliverTransaction(DeliverTransactionRequest) returns (DeliverTransactionResponse);
-  // TO DO: na entrega B.1, adicionar operação DeliverBlock, que devolve bloco.
   rpc DeliverBlock(DeliverBlockRequest) returns (DeliverBlockResponse);
 }

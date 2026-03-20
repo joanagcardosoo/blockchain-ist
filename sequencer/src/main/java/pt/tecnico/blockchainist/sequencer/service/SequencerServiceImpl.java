@@ -6,22 +6,27 @@ import pt.tecnico.blockchainist.contract.BroadcastRequest;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
 import pt.tecnico.blockchainist.contract.DeliverBlockRequest;
 import pt.tecnico.blockchainist.contract.DeliverBlockResponse;
+import pt.tecnico.blockchainist.contract.Block;
 import io.grpc.stub.StreamObserver;
 
-import static io.grpc.Status.NOT_FOUND;
-import static io.grpc.Status.FAILED_PRECONDITION;
 import static io.grpc.Status.INTERNAL;
+import static io.grpc.Status.INVALID_ARGUMENT;
 
 public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceImplBase {
 
-    BlockchainState blockchainState;
-    boolean debug;
+    private final BlockchainState blockchainState;
+    private final boolean debug;
 
-    public SequencerServiceImpl(boolean debug) {
-        this.blockchainState = new BlockchainState();
+    public SequencerServiceImpl(boolean debug, int blockSizeLimit, int blockTimeLimitSeconds) {
+        this.blockchainState = new BlockchainState(blockSizeLimit, blockTimeLimitSeconds, debug);
         this.debug = debug;
     }
 
+    public void shutdown() {
+        blockchainState.shutdown();
+    }
+
+    @Override
     public void broadcast(BroadcastRequest request, StreamObserver<BroadcastResponse> responseObserver) {
 
         try {
@@ -30,38 +35,43 @@ public class SequencerServiceImpl extends SequencerServiceGrpc.SequencerServiceI
                 System.err.println("[DEBUG] Received broadcast request from node");
             }
 
-            blockchainState.addTransaction(request.getTransaction());
-            int sequenceNumber = blockchainState.getSequenceNumber();
-            
+            int sequenceNumber = blockchainState.addTransaction(request.getTransaction());
 
-            BroadcastResponse response = BroadcastResponse.newBuilder().setSequenceNumber(sequenceNumber).build(); // orbigado a dar resposta?
+            BroadcastResponse response = BroadcastResponse.newBuilder().setTransactionSequenceNumber(sequenceNumber).build();
             responseObserver.onNext(response);
             responseObserver.onCompleted();
 
-
-        } catch (IllegalArgumentException e) {
-            responseObserver.onError(NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
-        } catch (IllegalStateException e) {
-            responseObserver.onError(FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
     }
 
+    @Override
     public void deliverBlock(DeliverBlockRequest request, StreamObserver<DeliverBlockResponse> responseObserver) {
 
         try {
+            int blockIndex = request.getBlockIndex();
+            if (blockIndex <= 0) {
+                responseObserver.onError(INVALID_ARGUMENT
+                    .withDescription("Block index must be positive")
+                    .asRuntimeException());
+                return;
+            }
 
-            // if block is ready // bloqueio ate bloco tar pronto
+            Block block = blockchainState.waitForBlock(blockIndex);
 
-            DeliverBlockResponse response = DeliverBlockResponse.newBuilder().setBlock(blockchainState.getBlock()).build();
+            DeliverBlockResponse response = DeliverBlockResponse.newBuilder().setBlock(block).build();
             responseObserver.onNext(response);
             responseObserver.onCompleted();
 
             if (debug) {
-                System.err.println("[DEBUG] Sent block to node");
+                System.err.println("[DEBUG] Sent block " + block.getIndex() + " to node");
             }
-
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for block").asRuntimeException());
         } catch (Exception e) {
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
