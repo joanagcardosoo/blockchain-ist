@@ -7,7 +7,6 @@ import pt.tecnico.blockchainist.node.service.NodeServiceImpl;
 
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
-import io.grpc.ServerInterceptor;
 import io.grpc.ServerInterceptors;
 
 public class NodeMain {
@@ -82,9 +81,7 @@ public class NodeMain {
                 System.err.println("[DEBUG] Server started on port " + port);
             }
 
-            // TODO: qualquer coisa para prever quando o no entra a meio ("descarregar" todos os blocos)
-
-            // invocar metodo thread no node sequencer
+            // Start polling thread to request blocks from sequencer
             nodeService.getNodeSequencerService().deliverBlock();
             if (debug) {
                 System.err.println("[DEBUG] Node started polling for blocks.");

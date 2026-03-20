@@ -48,7 +48,7 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
-    public void deliverBlock() { //mudar este nome confuso
+    public void deliverBlock() {
 
         requestBlockThread = new Thread(() -> {
             while(!Thread.currentThread().isInterrupted()) {
