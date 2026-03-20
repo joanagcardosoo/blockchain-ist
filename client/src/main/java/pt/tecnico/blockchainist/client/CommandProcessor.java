@@ -42,6 +42,10 @@ public class CommandProcessor {
         this.debug = debug;
     }
 
+    // todo: se o no a que se fez o pedido nao tiver on, fazer o pedido automaticamente ao no seguinte
+    // Nós dizemos ao stub: "Tens X segundos para me dar uma resposta. Se o tempo esgotar
+    // eu assumo que morreste." O gRPC atira uma exceção Status.DEADLINE_EXCEEDED.
+
     void userInputLoop() {
 
         Scanner scanner = new Scanner(System.in);
@@ -288,6 +292,7 @@ public class CommandProcessor {
         if (debug) {
             System.err.println("[DEBUG] Sending transfer request from " + sourceWalletId + " to " + destinationWalletId + ", amount: " + amount);
         }
+
         if (isBlocking) {
             try {
                 TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
