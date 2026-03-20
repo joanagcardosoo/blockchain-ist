@@ -3,7 +3,7 @@
 1) Quais dos seguintes requisitos foram corretamente resolvidos?
 Abaixo de cada requisito, respondam: "Sim" ou "Não" ou "Sim mas com erros: [enumerar sucintamente os erros]"
 
-- Estender o sistema para permitir nós replicados
+- Estender o sistema para permitir nós replicados: Sim
 
 - Difusão baseada em blocos (e não transações individuais): Sim
 
@@ -22,6 +22,8 @@ Refiram ainda se houve alterações aos argumentos de linha de comando dos execu
 
 Aos .proto:
 -retirar nodeDelay das operações em que estava (porque passou a ser transportado por metadados)
+- acrescentar o DeliverBlock, request e BroadcastResponse no node-sequencer.proto
+- acrescentar tipo Block no common.proto
 
 Ao programa do Cliente:
 - Implementação de operações não bloqueantes usando um objeto do tipo StreamObserver.
@@ -32,6 +34,11 @@ Ao programa do Cliente:
 
 
 Ao programa do Nó:
+- Alteração ao fluxo de execução para suportar blocos.
+- Adição da thread responsável por pedir os blocos ao sequenciador: o pedido é feito por índice sequencial de bloco na blockchain. O sequenciador bloqueia a resposta até ao bloco pedido existir, evitando espera ativa da thread.
+- Nós só executam as transações depois de estas serem enviadas em blocos pelo sequenciador de forma a evitar a execucação prematura de transações inválidas e garantir coerência dos vários nós.
+- Transações de um mesmo bloco são executadas de uma vez só e apenas no fim são notificadas threads dos clientes bloqueadas de forma a evitar arrancar desnecessáriamente threads de clientes cuja transação ainda foi aplicada.
+- Introdução da possibilidade de lançar um nó em qualquer ponto do tempo: ao iniciar o nó, a thread de pedidos de blocos começa por pedir o bloco de índice 1 e vai pedindo todos os blocosjá existentes sequencialmente até alcançar o bloco em construção.
 
 Ao programa do Sequenciador:
 - Passagem de difusão por transações individuais para difusão baseada em blocos.
@@ -39,6 +46,7 @@ Ao programa do Sequenciador:
 - Implementação de política de fecho de bloco por dois critérios: (i) tamanho máximo do bloco (N) e (ii) expiração de temporizador (T).
 - Ajuste do temporizador para reiniciar sempre que um bloco é fechado por tamanho, garantindo uma nova janela temporal para o bloco seguinte.
 - Entrega de blocos aos nós via operação DeliverBlock, com pedido bloqueante até existir bloco disponível.
+- Decisão de não enviar blocos vazio de forma a melhorar o desempenho da blockchain
 - Alterações aos argumentos de linha de comando do sequenciador: além do porto, o processo passou a aceitar parâmetros de configuração para N (tamanho do bloco) e T (tempo de bloco), mantendo valores por omissão quando não são indicados.
 
 
@@ -60,5 +68,5 @@ ii) Os membros do grupo conseguem defender todas as decisões de desenho e imple
 Sim
 
 iii) Usaram alguma(s) ferramenta(s) de AI? Se sim, para que uso?
-Geração de testes auxiliaries
+Geração de testes auxiliares
 
