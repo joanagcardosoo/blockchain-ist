@@ -77,34 +77,6 @@ public class NodeState {
         }
     }
 
-    public synchronized void executePendingTransactions() {
-        while (pendingTransactions.containsKey(nextTransactionToExecute)) {
-            Transaction transaction = pendingTransactions.remove(nextTransactionToExecute);
-            if (debug) {
-                System.err.println("[DEBUG] Executing transaction with sequence number " + nextTransactionToExecute);
-            }
-            
-            try {
-                executeTransaction(transaction);
-                transactions.add(transaction);
-                if (debug) {
-                    System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
-                }
-            } catch (Exception e) {
-                if (debug) {
-                    System.err.println("[DEBUG] Transaction " + nextTransactionToExecute + " failed: " + e.getMessage());
-                }
-                // Store the error so the waiting client can be notified
-                transactionErrors.put(nextTransactionToExecute, e);
-                // Transaction fails but we still increment sequence number to avoid deadlock
-                // Failed transactions are not added to the blockchain
-            }
-            
-            nextTransactionToExecute++;
-            notifyAll(); // Notify waiting threads
-        }
-    }
-
     public synchronized void executePendingBlocks() {
         while (pendingBlocks.containsKey(nextBlockToExecute)) {
             Block block = pendingBlocks.remove(nextBlockToExecute);
