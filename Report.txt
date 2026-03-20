@@ -34,11 +34,19 @@ Ao programa do Cliente:
 Ao programa do Nó:
 
 Ao programa do Sequenciador:
+- Passagem de difusão por transações individuais para difusão baseada em blocos.
+- Introdução de um estado de blockchain no sequenciador com dois componentes: bloco em construção e lista de blocos já fechados.
+- Implementação de política de fecho de bloco por dois critérios: (i) tamanho máximo do bloco (N) e (ii) expiração de temporizador (T).
+- Ajuste do temporizador para reiniciar sempre que um bloco é fechado por tamanho, garantindo uma nova janela temporal para o bloco seguinte.
+- Entrega de blocos aos nós via operação DeliverBlock, com pedido bloqueante até existir bloco disponível.
+- Alterações aos argumentos de linha de comando do sequenciador: além do porto, o processo passou a aceitar parâmetros de configuração para N (tamanho do bloco) e T (tempo de bloco), mantendo valores por omissão quando não são indicados.
 
 
 
 3) Na vossa solução, as transações recebidas pelo sequenciador levam algum identificador?
 Se sim, expliquem brevemente o formato e como é gerado o identificador (máx. 100 palavras)
+
+As transações não levam um identificador próprio no payload enviado ao sequenciador. O identificador é atribuído pelo próprio sequenciador no momento em que recebe cada pedido Broadcast: um sequence_number inteiro, incremental e global (1, 2, 3, ...). Esse número é gerado internamente devolvido ao nó na BroadcastResponse.
 
 
 
@@ -52,5 +60,5 @@ ii) Os membros do grupo conseguem defender todas as decisões de desenho e imple
 Sim
 
 iii) Usaram alguma(s) ferramenta(s) de AI? Se sim, para que uso?
-Geração de testes
+Geração de testes auxiliaries
 
