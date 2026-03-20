@@ -38,7 +38,7 @@ Ao programa do Nó:
 - Adição da thread responsável por pedir os blocos ao sequenciador: o pedido é feito por índice sequencial de bloco na blockchain. O sequenciador bloqueia a resposta até ao bloco pedido existir, evitando espera ativa da thread.
 - Nós só executam as transações depois de estas serem enviadas em blocos pelo sequenciador de forma a evitar a execucação prematura de transações inválidas e garantir coerência dos vários nós.
 - Transações de um mesmo bloco são executadas de uma vez só e apenas no fim são notificadas threads dos clientes bloqueadas de forma a evitar arrancar desnecessáriamente threads de clientes cuja transação ainda foi aplicada.
-- Introdução da possibilidade de lançar um nó em qualquer ponto do tempo: ao iniciar o nó, a thread de pedidos de blocos começa por pedir o bloco de índice 1 e vai pedindo todos os blocosjá existentes sequencialmente até alcançar o bloco em construção.
+- Introdução da possibilidade de lançar um nó em qualquer ponto do tempo: ao iniciar o nó, antes de iniciar o servidor, pedir ao sequenciador todos os blocos completos
 
 Ao programa do Sequenciador:
 - Passagem de difusão por transações individuais para difusão baseada em blocos.

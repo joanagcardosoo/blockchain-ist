@@ -52,55 +52,6 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
-    /*public void oldDeliverBlock() {
-
-        requestBlockThread = new Thread(() -> {
-            while(!Thread.currentThread().isInterrupted()) {
-
-                try {
-                DeliverBlockRequest request = DeliverBlockRequest.newBuilder().setBlockIndex(nodeState.getNextBlockToExecute()).build();
-
-                DeliverBlockResponse deliverBlockResponse = stub.deliverBlock(request);
-                Block block = deliverBlockResponse.getBlock();
-                int blockSequenceNumber = block.getIndex();
-
-                nodeState.addPendingBlock(blockSequenceNumber, block);
-
-                // execute transactions in ordered blocks and then notifying client threads
-                nodeState.executePendingBlocks();
-
-                Thread.sleep(1000); // como pedimos blocos por numero retirar, grpc ja da handle
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break; //end thread
-                }
-
-            }
-        });
-        requestBlockThread.setDaemon(true);
-        requestBlockThread.start();
-    }*/
-
-    /*public void fakeDeliverBlock() {
-        try {
-            DeliverBlockRequest request = DeliverBlockRequest.newBuilder().setBlockIndex(nodeState.getNextBlockToExecute()).build();
-
-            DeliverBlockResponse deliverBlockResponse = stub.deliverBlock(request);
-            Block block = deliverBlockResponse.getBlock();
-            int blockSequenceNumber = block.getIndex();
-
-            nodeState.addPendingBlock(blockSequenceNumber, block);
-
-            // execute transactions in ordered blocks and then notifying client threads
-            nodeState.executePendingBlocks();
-
-            Thread.sleep(1000); // como pedimos blocos por numero retirar, grpc ja da handle
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            break; //end thread
-        }
-    }*/
-
     public DeliverBlockResponse deliverBlock() {
 
         if (debug) {
@@ -108,7 +59,7 @@ public class NodeSequencerService {
         }
 
         DeliverBlockRequest request = DeliverBlockRequest.newBuilder()
-            .setBlockIndex(nodeState.getNextBlockToExecute()) // ver se passo isto como argumento
+            .setBlockIndex(nodeState.getNextBlockToExecute())
             .build();
 
         return stub.deliverBlock(request);
