@@ -65,7 +65,7 @@ public class NodeSequencerService {
                 // execute transactions in ordered blocks and then notifying client threads
                 nodeState.executePendingBlocks();
 
-                Thread.sleep(1000); // AJUSTAR
+                Thread.sleep(1000); // como pedimos blocos por numero retirar, grpc ja da handle
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break; //end thread
