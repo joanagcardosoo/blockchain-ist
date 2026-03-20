@@ -22,7 +22,7 @@ public class HeaderServerInterceptor implements ServerInterceptor {
         ServerCallHandler<ReqT, RespT> next) {
         
         String delayStr = requestHeaders.get(DELAY_HEADER_KEY);
-        Integer delay = 0; // default 0
+        Integer delay = 0;
 
         if (delayStr != null) {
             try {
@@ -32,7 +32,6 @@ public class HeaderServerInterceptor implements ServerInterceptor {
             }
         }
 
-        // Guarda o delay no Context para o NodeServiceImpl aceder depois
         Context context = Context.current().withValue(DELAY_CONTEXT_KEY, delay);
         return Contexts.interceptCall(context, call, requestHeaders, next);
     }
