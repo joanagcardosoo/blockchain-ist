@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import pt.tecnico.blockchainist.contract.Transaction;
@@ -20,6 +21,8 @@ public class BlockchainState {
     private List<Transaction> currentBlock;
     private int nextSequenceNumber;
     private int nextBlockIndex;
+    private long timerGeneration;
+    private ScheduledFuture<?> blockTimerTask;
 
     public BlockchainState(int blockSizeLimit, int blockTimeLimitSeconds, boolean debug) {
         if (blockSizeLimit <= 0) {
@@ -36,6 +39,8 @@ public class BlockchainState {
         this.debug = debug;
         this.nextSequenceNumber = 1;
         this.nextBlockIndex = 1;
+        this.timerGeneration = 0;
+        this.blockTimerTask = null;
 
         this.blockTimer = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread timerThread = new Thread(runnable, "sequencer-block-timer");
@@ -43,12 +48,7 @@ public class BlockchainState {
             return timerThread;
         });
 
-        this.blockTimer.scheduleAtFixedRate(
-            this::closeBlockFromTimer,
-            this.blockTimeLimitSeconds,
-            this.blockTimeLimitSeconds,
-            TimeUnit.SECONDS
-        );
+        scheduleBlockTimerLocked();
     }
 
     public synchronized int addTransaction(Transaction transaction) {
@@ -74,16 +74,32 @@ public class BlockchainState {
         return blockchain.get(blockIndex - 1);
     }
 
-    public void shutdown() {
+    public synchronized void shutdown() {
+        if (blockTimerTask != null) {
+            blockTimerTask.cancel(true);
+        }
         blockTimer.shutdownNow();
     }
 
-    private void closeBlockFromTimer() {
+    private void closeBlockFromTimer(long generation) {
         synchronized (this) {
+            // Ignore stale timer tasks that were superseded by a reset.
+            if (generation != timerGeneration) {
+                return;
+            }
+
+            if (currentBlock.isEmpty()) {
+                if (debug) {
+                    System.err.println("[DEBUG] Skipped closing empty block");
+                }
+                scheduleBlockTimerLocked();
+                return;
+            }
+
             closeCurrentBlock("timer expired");
         }
     }
-
+  
     private void closeCurrentBlock(String reason) {
         Block closedBlock = Block.newBuilder()
             .setIndex(nextBlockIndex)
@@ -100,6 +116,21 @@ public class BlockchainState {
         currentBlock = new ArrayList<>();
         nextBlockIndex++;
         notifyAll();
+        scheduleBlockTimerLocked();
+    }
+
+    private void scheduleBlockTimerLocked() {
+        long generation = ++timerGeneration;
+
+        if (blockTimerTask != null) {
+            blockTimerTask.cancel(false);
+        }
+
+        blockTimerTask = blockTimer.schedule(
+            () -> closeBlockFromTimer(generation),
+            blockTimeLimitSeconds,
+            TimeUnit.SECONDS
+        );
     }
 
 }
