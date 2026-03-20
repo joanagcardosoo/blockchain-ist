@@ -42,10 +42,6 @@ public class CommandProcessor {
         this.debug = debug;
     }
 
-    // todo: se o no a que se fez o pedido nao tiver on, fazer o pedido automaticamente ao no seguinte
-    // Nós dizemos ao stub: "Tens X segundos para me dar uma resposta. Se o tempo esgotar
-    // eu assumo que morreste." O gRPC atira uma exceção Status.DEADLINE_EXCEEDED.
-
     void userInputLoop() {
 
         Scanner scanner = new Scanner(System.in);
@@ -133,44 +129,75 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
-        ClientNodeService nodeService = this.nodes.get(nodeIndex);
-
         if (debug) {
             System.err.println("[DEBUG] Sending createWallet request for user: " + userId + ", wallet: " + walletId);
         }
+        
         if (isBlocking) {
-            try {
-                CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
-                System.out.println("OK " + commandNumber + response);
-            } catch (StatusRuntimeException e) {
-                Status status = e.getStatus();
-                System.err.println(status.getDescription());
-            }
-        } else {
-            nodeService.createWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<CreateWalletResponse>() { 
-                
-                @Override
-                public void onNext(CreateWalletResponse response) {
+            int currentNode = nodeIndex;
+            for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
+                ClientNodeService nodeService = this.nodes.get(currentNode);
+                try {
+                    CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
                     System.out.println("OK " + commandNumber + response);
+                    return;
+                } catch (StatusRuntimeException e) {
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        currentNode = (currentNode + 1) % this.nodes.size();
+                    } else {
+                        System.err.println(status.getDescription());
+                        return;
+                    }
                 }
+            }
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
+        } else {
+            createAsyncRetry(userId, walletId, nodeDelay, nodeIndex, commandNumber, 0);
+        }
+    }
 
-                @Override
-                public void onError(Throwable t) {
-                    if (t instanceof StatusRuntimeException) {
-                        StatusRuntimeException e = (StatusRuntimeException) t;
-                        Status status = e.getStatus();
+    private void createAsyncRetry(String userId, String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
+        if (attempt >= this.nodes.size()) {
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            return;
+        }
+
+        ClientNodeService nodeService = this.nodes.get(currentNode);
+        nodeService.createWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<CreateWalletResponse>() { 
+            
+            @Override
+            public void onNext(CreateWalletResponse response) {
+                System.out.println("\nOK " + commandNumber + response);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                if (t instanceof StatusRuntimeException) {
+                    StatusRuntimeException e = (StatusRuntimeException) t;
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        int nextNode = (currentNode + 1) % nodes.size();
+                        createAsyncRetry(userId, walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
+                    } else {
                         System.err.println(status.getDescription());
                     }
-                    else {
-                        System.err.println(t.getMessage());
-                    }
                 }
+                else {
+                    System.err.println(t.getMessage());
+                }
+            }
 
-                @Override
-                public void onCompleted() {
-                }
-            });
-        }
+            @Override
+            public void onCompleted() {
+            }
+        });
     }
 
     private void delete(String[] split, boolean isBlocking) {
@@ -183,46 +210,79 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
-        ClientNodeService nodeService = this.nodes.get(nodeIndex);
-
         if (debug) {
             System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
         }
 
         if (isBlocking) {
-            try {
-                DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
-                System.out.println("OK " + commandNumber + response);
-            } catch (StatusRuntimeException e) {
-                Status status = e.getStatus();
-                System.err.println(status.getDescription());
+            int currentNode = nodeIndex;
+            for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
+                ClientNodeService nodeService = this.nodes.get(currentNode);
+                try {
+                    DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
+                    System.out.println("OK " + commandNumber + response);
+                    return;
+                } catch (StatusRuntimeException e) {
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        currentNode = (currentNode + 1) % this.nodes.size();
+                    } else {
+                        System.err.println(status.getDescription());
+                        return;
+                    }
+                }
+            }
+            if (debug) {
+            System.err.println("[DEBUG] All nodes failed or are unavailable.");
             }
         } else {
-            nodeService.deleteWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<DeleteWalletResponse>() {
-                
-                @Override
-                public void onNext(DeleteWalletResponse response) {
-                    System.out.println("OK " + commandNumber + response);
-                }
+            deleteAsyncRetry(userId, walletId, nodeDelay, nodeIndex, commandNumber, 0);
+        }
+    }
 
-                @Override
-                public void onError(Throwable t) {
-                    if (t instanceof StatusRuntimeException) {
-                        StatusRuntimeException e = (StatusRuntimeException) t;
-                        Status status = e.getStatus();
+    private void deleteAsyncRetry(String userId, String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
+        if (attempt >= this.nodes.size()) {
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
+            return;
+        }
+
+        ClientNodeService nodeService = this.nodes.get(currentNode);
+        nodeService.deleteWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<DeleteWalletResponse>() {
+            
+            @Override
+            public void onNext(DeleteWalletResponse response) {
+                System.out.println("\nOK " + commandNumber + response);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                if (t instanceof StatusRuntimeException) {
+                    StatusRuntimeException e = (StatusRuntimeException) t;
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        int nextNode = (currentNode + 1) % nodes.size();
+                        deleteAsyncRetry(userId, walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
+                    } else {
                         System.err.println(status.getDescription());
                     }
-                    else {
-                        System.err.println(t.getMessage());
-                    }
-
                 }
-
-                @Override
-                public void onCompleted() {
+                else {
+                    System.err.println(t.getMessage());
                 }
-            });
-        }
+            }
+
+            @Override
+            public void onCompleted() {
+            }
+        });
     }
 
     private void balance(String[] split, boolean isBlocking) {
@@ -234,45 +294,79 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[2]);
         Integer nodeDelay = Integer.parseInt(split[3]);
 
-        ClientNodeService nodeService = this.nodes.get(nodeIndex);
-
         if (debug) {
             System.err.println("[DEBUG] Sending readBalance request for wallet: " + walletId);
         }
         
         if (isBlocking) {
-            try {
-                ReadBalanceResponse response = nodeService.readBalance(walletId, nodeDelay);
-                System.out.println("OK " + commandNumber + "\n" + response.getBalance());
-            } catch (StatusRuntimeException e) {
-                Status status = e.getStatus();
-                System.err.println(status.getDescription());
+            int currentNode = nodeIndex;
+            for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
+                ClientNodeService nodeService = this.nodes.get(currentNode);
+                try {
+                    ReadBalanceResponse response = nodeService.readBalance(walletId, nodeDelay);
+                    System.out.println("OK " + commandNumber + "\n" + response.getBalance());
+                    return;
+                } catch (StatusRuntimeException e) {
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        currentNode = (currentNode + 1) % this.nodes.size();
+                    } else {
+                        System.err.println(status.getDescription());
+                        return;
+                    }
+                }
+            }
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
             }
         } else {
-            nodeService.readBalanceNonBlocking(walletId, nodeDelay, new StreamObserver<ReadBalanceResponse>() {
-                
-                @Override
-                public void onNext(ReadBalanceResponse response) {
-                    System.out.println("OK " + commandNumber + "\n" + response.getBalance());
-                }
+            balanceAsyncRetry(walletId, nodeDelay, nodeIndex, commandNumber, 0);
+        }
+    }
 
-                @Override
-                public void onError(Throwable t) {
-                    if (t instanceof StatusRuntimeException) {
-                        StatusRuntimeException e = (StatusRuntimeException) t;
-                        Status status = e.getStatus();
+    private void balanceAsyncRetry(String walletId, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
+        if (attempt >= this.nodes.size()) {
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
+            return;
+        }
+
+        ClientNodeService nodeService = this.nodes.get(currentNode);
+        nodeService.readBalanceNonBlocking(walletId, nodeDelay, new StreamObserver<ReadBalanceResponse>() {
+            
+            @Override
+            public void onNext(ReadBalanceResponse response) {
+                System.out.println("\nOK " + commandNumber + "\n" + response.getBalance());
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                if (t instanceof StatusRuntimeException) {
+                    StatusRuntimeException e = (StatusRuntimeException) t;
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        int nextNode = (currentNode + 1) % nodes.size();
+                        balanceAsyncRetry(walletId, nodeDelay, nextNode, commandNumber, attempt + 1);
+                    } else {
                         System.err.println(status.getDescription());
                     }
-                    else {
-                        System.err.println(t.getMessage());
-                    }
                 }
+                else {
+                    System.err.println(t.getMessage());
+                }
+            }
 
-                @Override
-                public void onCompleted() {
-                }
-            });
-        }
+            @Override
+            public void onCompleted() {
+            }
+        });
     }
 
     private void transfer(String[] split, boolean isBlocking) {
@@ -287,41 +381,78 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[5]);
         Integer nodeDelay = Integer.parseInt(split[6]);
 
-        ClientNodeService nodeService = this.nodes.get(nodeIndex);
-
         if (debug) {
             System.err.println("[DEBUG] Sending transfer request from " + sourceWalletId + " to " + destinationWalletId + ", amount: " + amount);
         }
 
         if (isBlocking) {
-            try {
-                TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
-                System.out.println("OK " + commandNumber + response);
-            } catch (StatusRuntimeException e) {
-                Status status = e.getStatus();
-                System.err.println(status.getDescription());
+            int currentNode = nodeIndex;
+            for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
+                ClientNodeService nodeService = this.nodes.get(currentNode);
+                try {
+                    TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
+                    System.out.println("OK " + commandNumber + response);
+                    return;
+                } catch (StatusRuntimeException e) {
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        currentNode = (currentNode + 1) % this.nodes.size();
+                    } else {
+                        System.err.println(status.getDescription());
+                        return;
+                    }
+                }
+            }
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
             }
         } else {
-            nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, new StreamObserver<TransferResponse>() {
-                @Override
-                public void onNext(TransferResponse response) {
-                    System.out.println("OK " + commandNumber + response);
-                }
+            transferAsyncRetry(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, nodeIndex, commandNumber, 0);
+        }
+    }
 
-                @Override
-                public void onError(Throwable t) {
-                    if (t instanceof StatusRuntimeException) {
-                        StatusRuntimeException e = (StatusRuntimeException) t;
-                        Status status = e.getStatus();
+    private void transferAsyncRetry(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay, int currentNode, Long commandNumber, int attempt) {
+        if (attempt >= this.nodes.size()) {
+            if (debug) {
+                System.err.println("[DEBUG] All nodes failed or are unavailable.");
+            }
+            return;
+        }
+
+        ClientNodeService nodeService = this.nodes.get(currentNode);
+        nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, new StreamObserver<TransferResponse>() {
+            @Override
+            public void onNext(TransferResponse response) {
+                System.out.println("\nOK " + commandNumber + response);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                if (t instanceof StatusRuntimeException) {
+                    StatusRuntimeException e = (StatusRuntimeException) t;
+                    Status status = e.getStatus();
+                    if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                        if (debug) {
+                            System.err.println("[DEBUG] Node " + currentNode + " failed or did not respond. Trying the next...");
+                        }
+                        int nextNode = (currentNode + 1) % nodes.size();
+                        transferAsyncRetry(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, nextNode, commandNumber, attempt + 1);
+                    } else {
                         System.err.println(status.getDescription());
                     }
                 }
-
-                @Override
-                public void onCompleted() {
+                else {
+                    System.err.println(t.getMessage());
                 }
-            });
-        }
+            }
+
+            @Override
+            public void onCompleted() {
+            }
+        });
     }
 
     private void debugBlockchainState(String[] split) {
