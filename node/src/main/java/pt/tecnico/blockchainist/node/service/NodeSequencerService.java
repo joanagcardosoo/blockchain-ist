@@ -4,10 +4,14 @@ import pt.tecnico.blockchainist.node.domain.NodeState;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import pt.tecnico.blockchainist.contract.BroadcastRequest;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
 import pt.tecnico.blockchainist.contract.DeliverBlockRequest;
 import pt.tecnico.blockchainist.contract.DeliverBlockResponse;
+import pt.tecnico.blockchainist.contract.DeliverCurrentBlockIndexRequest;
+import pt.tecnico.blockchainist.contract.DeliverCurrentBlockIndexResponse;
 import pt.tecnico.blockchainist.contract.SequencerServiceGrpc;
 
 import pt.tecnico.blockchainist.contract.Transaction;
@@ -48,7 +52,7 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
-    public void deliverBlock() {
+    /*public void oldDeliverBlock() {
 
         requestBlockThread = new Thread(() -> {
             while(!Thread.currentThread().isInterrupted()) {
@@ -75,6 +79,90 @@ public class NodeSequencerService {
         });
         requestBlockThread.setDaemon(true);
         requestBlockThread.start();
+    }*/
+
+    /*public void fakeDeliverBlock() {
+        try {
+            DeliverBlockRequest request = DeliverBlockRequest.newBuilder().setBlockIndex(nodeState.getNextBlockToExecute()).build();
+
+            DeliverBlockResponse deliverBlockResponse = stub.deliverBlock(request);
+            Block block = deliverBlockResponse.getBlock();
+            int blockSequenceNumber = block.getIndex();
+
+            nodeState.addPendingBlock(blockSequenceNumber, block);
+
+            // execute transactions in ordered blocks and then notifying client threads
+            nodeState.executePendingBlocks();
+
+            Thread.sleep(1000); // como pedimos blocos por numero retirar, grpc ja da handle
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            break; //end thread
+        }
+    }*/
+
+    public DeliverBlockResponse deliverBlock() {
+
+        if (debug) {
+            System.err.println("[DEBUG] Requesting sequencer block");
+        }
+
+        DeliverBlockRequest request = DeliverBlockRequest.newBuilder()
+            .setBlockIndex(nodeState.getNextBlockToExecute()) // ver se passo isto como argumento
+            .build();
+
+        return stub.deliverBlock(request);
+    }
+
+    public DeliverCurrentBlockIndexResponse deliverCurrentBlockIndex() {
+
+        if (debug) {
+            System.err.println("[DEBUG] Requesting sequencer current block index");
+        }
+
+        DeliverCurrentBlockIndexRequest request = DeliverCurrentBlockIndexRequest.newBuilder().build();
+
+        return stub.deliverCurrentBlockIndex(request);
+    }
+
+    public void getAndExecuteBlock() {
+
+        Block block = deliverBlock().getBlock();
+        int blockSequenceNumber = block.getIndex();
+
+        nodeState.addPendingBlock(blockSequenceNumber, block);
+
+        // execute transactions in ordered blocks and then notifying client threads
+        nodeState.executePendingBlocks();
+
+    }
+
+    public void blocksPollingThread() {
+
+        requestBlockThread = new Thread(() -> {
+            while(!Thread.currentThread().isInterrupted()) {
+
+                try {
+                    getAndExecuteBlock();
+                } catch (StatusRuntimeException e) {
+                    if (debug) {
+                        Status status = e.getStatus();
+                        System.err.println("[DEBUG] Exception: "+ status.getDescription());
+                    }
+                }
+            }
+        });
+        requestBlockThread.setDaemon(true);
+        requestBlockThread.start();
+    }
+
+    public void recoverBlockchainState() {
+        
+        int currentBlockIndex = deliverCurrentBlockIndex().getCurrentBlockIndex();
+        for (int i = 1 ; i < currentBlockIndex ; i++) {
+            getAndExecuteBlock();
+        }
+
     }
 
     /**

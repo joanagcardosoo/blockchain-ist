@@ -51,6 +51,10 @@ public class BlockchainState {
         scheduleBlockTimerLocked();
     }
 
+    public int getNextBlockIndex() {
+        return nextBlockIndex;
+    }
+
     public synchronized int addTransaction(Transaction transaction) {
         currentBlock.add(transaction);
         int assignedSequenceNumber = nextSequenceNumber++;

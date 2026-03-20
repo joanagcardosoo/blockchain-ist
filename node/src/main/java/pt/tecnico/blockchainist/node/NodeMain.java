@@ -73,6 +73,8 @@ public class NodeMain {
                 System.err.println("[DEBUG] Node shutdown complete");
             }
         }));
+
+        nodeSequencerService.recoverBlockchainState();
         
         // Start the server.
         try {
@@ -82,7 +84,7 @@ public class NodeMain {
             }
 
             // Start polling thread to request blocks from sequencer
-            nodeService.getNodeSequencerService().deliverBlock();
+            nodeSequencerService.blocksPollingThread();
             if (debug) {
                 System.err.println("[DEBUG] Node started polling for blocks.");
             }
