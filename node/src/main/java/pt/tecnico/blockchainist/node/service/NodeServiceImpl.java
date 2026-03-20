@@ -56,10 +56,11 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
             }
 
-            // Apply node delay
-            if (request.getNodeDelay() > 0) {
-                Thread.sleep(request.getNodeDelay());
-            }
+            // Apply node delay via Context (Metadata)
+            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
+            if (nodeDelay != null && nodeDelay > 0) {
+                Thread.sleep(nodeDelay * 1000L); 
+}
 
             // Create the transaction
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
@@ -135,9 +136,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received deleteWallet request for user: " + userId + ", wallet: " + walletId);
             }
 
-            // Apply node delay
-            if (request.getNodeDelay() > 0) {
-                Thread.sleep(request.getNodeDelay());
+            // Apply node delay via Context (Metadata)
+            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
+            if (nodeDelay != null && nodeDelay > 0) {
+                Thread.sleep(nodeDelay * 1000L); 
             }
 
             // Create the transaction
@@ -192,9 +194,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
             }
 
-            // Apply node delay
-            if (request.getNodeDelay() > 0) {
-                Thread.sleep(request.getNodeDelay());
+            // Apply node delay via Context (Metadata)
+            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
+            if (nodeDelay != null && nodeDelay > 0) {
+                Thread.sleep(nodeDelay * 1000L); 
             }
 
             // Create the transaction
@@ -240,9 +243,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received readBalance request for wallet: " + walletId);
             }
 
-            // Apply node delay
-            if (request.getNodeDelay() > 0) {
-                Thread.sleep(request.getNodeDelay());
+            // Apply node delay via Context (Metadata)
+            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
+            if (nodeDelay != null && nodeDelay > 0) {
+                Thread.sleep(nodeDelay * 1000L); // Lembra-te dos milissegundos!
             }
 
             long balance = nodeState.readBalance(walletId);
