@@ -1,12 +1,14 @@
 package pt.tecnico.blockchainist.node;
 
 import pt.tecnico.blockchainist.node.domain.NodeState;
-
 import pt.tecnico.blockchainist.node.service.NodeSequencerService;
+import pt.tecnico.blockchainist.node.service.HeaderServerInterceptor;
 import pt.tecnico.blockchainist.node.service.NodeServiceImpl;
 
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
+import io.grpc.ServerInterceptor;
+import io.grpc.ServerInterceptors;
 
 public class NodeMain {
 
@@ -53,7 +55,9 @@ public class NodeMain {
         nodeService = new NodeServiceImpl(organization, nodeSequencerService, nodeState, debug);
 
         // Create a new server to listen on port.
-        server = ServerBuilder.forPort(port).addService(nodeService).build(); 
+        server = ServerBuilder.forPort(port)
+            .addService(ServerInterceptors.intercept(nodeService, new HeaderServerInterceptor()))
+            .build();
         
         // Add shutdown hook to clean up resources
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
