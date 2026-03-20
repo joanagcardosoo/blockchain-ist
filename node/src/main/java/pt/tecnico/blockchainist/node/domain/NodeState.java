@@ -35,7 +35,11 @@ public class NodeState {
         this.pendingBlocks = new HashMap<>();
         this.blockchain = new ArrayList<>();
 
-        createWalletInternal("BC","bc", 1000L); //mudar porque senao cada no vai ter um bc e acho que nao e suposto
+        createWalletInternal("BC","bc", 1000L);
+    }
+
+    public int getNextBlockToExecute() {
+        return nextBlockToExecute;
     }
 
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
@@ -66,10 +70,10 @@ public class NodeState {
         }
     }
 
-    public synchronized void addPendingBlock(Integer sequenceNumber, Block block) {
-        pendingBlocks.put(sequenceNumber, block);
+    public synchronized void addPendingBlock(Integer blockSequenceNumber, Block block) {
+        pendingBlocks.put(blockSequenceNumber, block);
         if (debug) {
-            System.err.println("[DEBUG] Added block with sequence number " + sequenceNumber + " to pending list");
+            System.err.println("[DEBUG] Added block with sequence number " + blockSequenceNumber + " to pending list");
         }
     }
 
@@ -125,7 +129,6 @@ public class NodeState {
             Exception error = transactionErrors.remove(transactionSequenceNumber);
             throw error; // Re-throw the exception to the waiting client
         }
-        //TODO: VERIFICAR QUE A TUA TRANSACAO FOI EXECUTADA
     }
 
     private void executeTransaction(Transaction transaction) {
@@ -147,6 +150,7 @@ public class NodeState {
         for (Transaction transaction : block.getTransactionsList()) {
             try {
                 executeTransaction(transaction);
+                transactions.add(transaction);
                 if (debug) {
                     System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
                 }

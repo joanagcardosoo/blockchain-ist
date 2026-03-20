@@ -48,17 +48,17 @@ public class NodeSequencerService {
         return stub.broadcast(request);
     }
 
-    public void deliverBlock() { //mudar este nome confuso
+    public void deliverBlock() {
 
         requestBlockThread = new Thread(() -> {
             while(!Thread.currentThread().isInterrupted()) {
 
                 try {
-                DeliverBlockRequest request = DeliverBlockRequest.newBuilder().build();
+                DeliverBlockRequest request = DeliverBlockRequest.newBuilder().setBlockIndex(nodeState.getNextBlockToExecute()).build();
 
                 DeliverBlockResponse deliverBlockResponse = stub.deliverBlock(request);
                 Block block = deliverBlockResponse.getBlock();
-                int blockSequenceNumber = deliverBlockResponse.getBlockSequenceNumber();
+                int blockSequenceNumber = block.getIndex();
 
                 nodeState.addPendingBlock(blockSequenceNumber, block);
 
