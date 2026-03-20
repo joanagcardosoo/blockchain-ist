@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import pt.tecnico.blockchainist.contract.Transaction;
+import pt.tecnico.blockchainist.contract.Block;
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
 import pt.tecnico.blockchainist.contract.TransferRequest;
@@ -15,17 +16,26 @@ public class NodeState {
     private List<Transaction> transactions;
     private HashMap<Integer, Transaction> pendingTransactions;
     private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
-    private int nextSequenceToExecute;
+    private int nextTransactionToExecute;
     private boolean debug;
+
+    private HashMap<Integer, Block> pendingBlocks;
+    private List<Block> blockchain;
+    private int nextBlockToExecute;
 
     public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
         this.transactions = new ArrayList<>();
         this.pendingTransactions = new HashMap<>();
         this.transactionErrors = new HashMap<>();
-        this.nextSequenceToExecute = 1;
+        this.nextTransactionToExecute = 1;
+        this.nextBlockToExecute = 1;
         this.debug = debug;
-        createWalletInternal("BC","bc", 1000L);
+
+        this.pendingBlocks = new HashMap<>();
+        this.blockchain = new ArrayList<>();
+
+        createWalletInternal("BC","bc", 1000L); //mudar porque senao cada no vai ter um bc e acho que nao e suposto
     }
 
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
@@ -56,43 +66,66 @@ public class NodeState {
         }
     }
 
+    public synchronized void addPendingBlock(Integer sequenceNumber, Block block) {
+        pendingBlocks.put(sequenceNumber, block);
+        if (debug) {
+            System.err.println("[DEBUG] Added block with sequence number " + sequenceNumber + " to pending list");
+        }
+    }
+
     public synchronized void executePendingTransactions() {
-        while (pendingTransactions.containsKey(nextSequenceToExecute)) {
-            Transaction transaction = pendingTransactions.remove(nextSequenceToExecute);
+        while (pendingTransactions.containsKey(nextTransactionToExecute)) {
+            Transaction transaction = pendingTransactions.remove(nextTransactionToExecute);
             if (debug) {
-                System.err.println("[DEBUG] Executing transaction with sequence number " + nextSequenceToExecute);
+                System.err.println("[DEBUG] Executing transaction with sequence number " + nextTransactionToExecute);
             }
             
             try {
                 executeTransaction(transaction);
                 transactions.add(transaction);
                 if (debug) {
-                    System.err.println("[DEBUG] Applied operation to state: transaction " + nextSequenceToExecute + " executed successfully");
+                    System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
                 }
             } catch (Exception e) {
                 if (debug) {
-                    System.err.println("[DEBUG] Transaction " + nextSequenceToExecute + " failed: " + e.getMessage());
+                    System.err.println("[DEBUG] Transaction " + nextTransactionToExecute + " failed: " + e.getMessage());
                 }
                 // Store the error so the waiting client can be notified
-                transactionErrors.put(nextSequenceToExecute, e);
+                transactionErrors.put(nextTransactionToExecute, e);
                 // Transaction fails but we still increment sequence number to avoid deadlock
                 // Failed transactions are not added to the blockchain
             }
             
-            nextSequenceToExecute++;
+            nextTransactionToExecute++;
             notifyAll(); // Notify waiting threads
         }
     }
 
-    public synchronized void waitForTransactionExecution(Integer sequenceNumber) throws Exception {
-        while (nextSequenceToExecute <= sequenceNumber) {
+    public synchronized void executePendingBlocks() {
+        while (pendingBlocks.containsKey(nextBlockToExecute)) {
+            Block block = pendingBlocks.remove(nextBlockToExecute);
+            if (debug) {
+                System.err.println("[DEBUG] Executing block with sequence number " + nextBlockToExecute);
+            }
+            
+            executeBlock(block);
+            blockchain.add(block);
+            
+            nextBlockToExecute++;
+            notifyAll(); // Notify waiting threads
+        }
+    }
+
+    public synchronized void waitForTransactionExecution(Integer transactionSequenceNumber) throws Exception {
+        while (nextTransactionToExecute <= transactionSequenceNumber) {
             wait();
         }
         // After execution, check if the transaction failed
-        if (transactionErrors.containsKey(sequenceNumber)) {
-            Exception error = transactionErrors.remove(sequenceNumber);
+        if (transactionErrors.containsKey(transactionSequenceNumber)) {
+            Exception error = transactionErrors.remove(transactionSequenceNumber);
             throw error; // Re-throw the exception to the waiting client
         }
+        //TODO: VERIFICAR QUE A TUA TRANSACAO FOI EXECUTADA
     }
 
     private void executeTransaction(Transaction transaction) {
@@ -106,6 +139,24 @@ public class NodeState {
             TransferRequest request = transaction.getTransfer();
             transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
                            request.getDstWalletId(), request.getValue());
+        }
+    }
+
+    private void executeBlock(Block block) {
+
+        for (Transaction transaction : block.getTransactionsList()) {
+            try {
+                executeTransaction(transaction);
+                if (debug) {
+                    System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
+                }
+            } catch (Exception e) {
+                if (debug) {
+                    System.err.println("[DEBUG] Transaction " + nextTransactionToExecute + " failed: " + e.getMessage());
+                }
+                transactionErrors.put(nextTransactionToExecute, e);
+            }
+            nextTransactionToExecute++;
         }
     }
 
