@@ -130,16 +130,16 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
     @Override
     public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
-            String srcWalletId = request.getSrcWalletId();
-            String dstWalletId = request.getDstWalletId();
-            Long amount = request.getValue();
-            
-            if (amount <= 0) { // FAZER AQUI OU NO SEQUENCER
-                responseObserver.onError(INVALID_ARGUMENT
-                    .withDescription("Transfer amount must be positive")
-                    .asRuntimeException());
-                return;
-            }
+        String srcWalletId = request.getSrcWalletId();
+        String dstWalletId = request.getDstWalletId();
+        Long amount = request.getValue();
+        
+        if (amount <= 0) {
+            responseObserver.onError(INVALID_ARGUMENT
+                .withDescription("Transfer amount must be positive")
+                .asRuntimeException());
+            return;
+        }
 
         try {
             if (debug) {
