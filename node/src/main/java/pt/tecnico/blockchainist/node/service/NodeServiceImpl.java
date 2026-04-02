@@ -93,15 +93,22 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     
     @Override
     public void deleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
+        String userId = request.getUserId();
+        String walletId = request.getWalletId();
+
         try {
             if (debug) {
-                System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
+                System.err.println("[DEBUG] Received createWallet request for user: " + userId + ", wallet: " + walletId);
             }
 
             // Apply node delay via Context (Metadata)
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
+            }
+
+            if (nodeState.walletExists(walletId)) {
+                nodeState.getWalletById(walletId).setMayBeDeleted();
             }
 
             // Create the transaction
@@ -160,7 +167,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
 
-            if (nodeState.walletExists(srcWalletId) && nodeState.walletExists(dstWalletId) && nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
+            if (nodeState.walletExists(srcWalletId) && nodeState.walletExists(dstWalletId) && !nodeState.walletMayBeDeleted(srcWalletId) 
+                    && !nodeState.walletMayBeDeleted(dstWalletId) && nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
                 // Transfer is valid for current state
 
                 if (nodeState.walletsCauseConcurrency(srcWalletId, dstWalletId)) {

@@ -67,6 +67,10 @@ public class NodeState {
         return getWalletById(walletId) != null;
     }
 
+    public boolean walletMayBeDeleted(String walletId) {
+        return getWalletById(walletId).walletMayBeDeleted();
+    }
+
     public int getNextBlockToExecute() {
         return nextBlockToExecute;
     }
