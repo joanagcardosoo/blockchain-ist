@@ -1,0 +1,68 @@
+# DOCUMENTO QUE ACOMPANHA A 3ª ENTREGA DO PROJETO DE SD
+
+1) Quais dos seguintes requisitos foram corretamente resolvidos?
+Abaixo de cada requisito, respondam: "Sim" ou "Não" ou "Sim mas com erros: [enumerar sucintamente os erros]"
+
+- Suporta a execução/resposta a pedidos de transferência antes da transação correspondente ser entregue pelo sequenciador [C.1].
+Sim
+- As transações são assinadas digitalmente pelo utilizador que as invocou e as respetivas assinaturas são verificadas antes de cada transação ser executada nas réplicas [C.2].
+Sim
+- A blockchain gerada pelo sequenciador é assinada digitalmente e as assinaturas correspondentes são verificadas pelos nós que recebem cada bloco [C.2].
+Sim
+
+2) Descrevam sucintamente as principais alterações que o grupo aplicou a cada componente indicada abaixo (máx. 800 palavras)
+Idealmente, componham uma lista de itens (cada um iniciado por um hífen, tal como a listagem dos requisitos apresentada acima).
+Refiram ainda se houve alterações aos argumentos de linha de comando dos executáveis, quais foram e qual a sua justificação.
+
+Aos .proto:
+
+- Adição do campo bytes signature nas mensagens de pedido que alteram o estado (ex: CreateWalletRequest, DeleteWalletRequest, TransferRequest). (C2)
+
+- Adição dos campos bytes signature e string signerId à mensagem Block para garantir a autenticidade dos blocos gerados. (C2)
+
+Ao programa do Cliente:
+
+- Geração de um Id único de transação (userId + commandCounter) para não executar transações duplicadas no nó, uma vez que umas são logo executadas localmente. (C1)
+
+- Criação da classe utilitária CryptoUtils para carregar as chaves privadas dos utilizadores (ficheiros .der) e permitir assinatura de dados. (C2)
+
+- Alteração na construção dos pedidos: Passa a ser construído inicialmente sem assinatura, convertido para um array de bytes (toByteArray()), assinado com a chave privada do utilizador correspondente, e finalmente reconstruído anexando a assinatura gerada antes de ser enviado por gRPC ao Nó. (C2)
+
+Ao programa do Nó:
+
+- HashMap walletsToBeModified para registar as carteiras envolvidas em transferências ainda não ordenadas pelo sequenciador. (C1)
+
+- Ajuste do controlo de concorrência no estado do nó para garantir que leituras correm em paralelo apenas com outras leituras, bloqueando sempre durante escritas. (C1)
+
+- Fila de espera transfersToBeApplied para guardar as transferências concorrentes de outras. Permite executar localmente transferências concorrentes ao forçar uma ordem no sequenciador. Transferências na fila de espera vão sendo enviadas para o sequenciador à medida que respostas ao broadcasts das transações concorrentes vão chegando. (C1)
+
+- Alteração do transfer para suportar ordem causal e executar localmente transferências de forma a responder mais rapidamente ao cliente. (C1)
+
+- Leitura do ficheiro src/main/resources/users-organizations.txt no arranque do Nó para mapear utilizadores por organização e rejeitar pedidos de utilizadores que não pertençam à organização configurada no nó.
+
+- Criação da classe utilitária CryptoUtils para carregar chaves públicas e validar assinaturas. (C2)
+
+- Alteração no NodeServiceImpl para validar pedidos dos clientes: o Nó reconstrói a mensagem original usando clearSignature(), extrai os bytes e verifica-os contra a assinatura recebida usando a chave pública do cliente. Pedidos forjados são bloqueados com a exceção UNAUTHENTICATED. (C2)
+
+- Alteração no NodeSequencerService (getAndExecuteBlock): antes de adicionar um novo bloco ao estado (NodeState), o Nó verifica rigorosamente a assinatura do bloco utilizando a chave pública do Sequenciador. (C2)
+
+Ao programa do Sequenciador:
+
+- Criação da classe CryptoUtils para carregar a chave privada do Sequenciador (sequencer_priv.der) e permitir a assinatura de dados. (C2)
+
+- Alteração na geração de blocos (BlockchainState no método closeCurrentBlock): no momento em que o limite de transações ou tempo é atingido, o bloco é montado com o signerId = "sequencer", convertido em bytes, assinado com a chave privada do Sequenciador, e o bloco final é guardado já contendo esta assinatura digital, garantindo a sua integridade antes de ser distribuído aos Nós. (C2)
+
+
+3) Na vossa solução para o requisito da C.1, em quais condições uma transferência *NÃO* é executada pelo nó (que recebeu o pedido respetivo) antes da transação ser enviada ao sequenciador? (máx. 100 palavras)
+Optamos por uma abordagem otimista. Quando recebemos uma transferência que no momento falha por uma das carteiras não existir ou não haver saldo suficiente, acreditamos que pode haver uma transação (create ou transfer) ainda não aplicada localmente que evita a falha. Neste caso optamos por ordenação total. Da mesma forma, se uma das carteiras tiver a flag mayBeDeleted que assinala a receção de um delete ainda não executado localmente, não executamos logo localmente no nó.
+
+
+4) Como foi frisado na primeira aula teórica, não é aceitável o uso de GenAI/Code Copilots para gerar código usado diretamente no projeto.
+Tendo isto em conta, respondam brevemente às seguintes 3 perguntas:
+
+i) Os membros do grupo conseguem explicar o código submetido se tal for perguntado na discussão do projeto (feita sem recurso a AI)?
+Sim
+ii) Os membros do grupo conseguem defender todas as decisões de desenho e implementação se tal for perguntado na discussão do projeto (feita sem recurso a AI)?
+Sim
+iii) Usaram alguma(s) ferramenta(s) de AI? Se sim, para que uso?
+Não
