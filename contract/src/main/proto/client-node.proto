@@ -21,7 +21,9 @@ message ReadBalanceResponse {
   uint64 balance = 1;
 }
 
-message TransferResponse {}
+message TransferResponse {
+  optional string error = 1;
+}
 
 message GetBlockchainStateRequest {}
 

@@ -1,6 +1,7 @@
 package pt.tecnico.blockchainist.node.service;
 
 import pt.tecnico.blockchainist.node.domain.NodeState;
+import pt.tecnico.blockchainist.node.domain.NodeState.PendingTransfer;
 
 import pt.tecnico.blockchainist.contract.NodeServiceGrpc;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
@@ -61,6 +62,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 Thread.sleep(nodeDelay * 1000L); 
             }
 
+            // TODO: validar que a transacao vem de uma wallet do no
+
             // Create the transaction
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
 
@@ -106,6 +109,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // Send transaction to sequencer
             BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+            
             int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
 
             // Wait for this transaction to be executed
@@ -128,8 +132,8 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
-    @Override
-    public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+    /*@Override
+    public void oldTransfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
         String srcWalletId = request.getSrcWalletId();
         String dstWalletId = request.getDstWalletId();
         Long amount = request.getValue();
@@ -150,6 +154,38 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
+            }
+
+            // TODO: validate idClient
+
+            String walletId = request.getSrcWalletId();
+
+            if (nodeState.walletToBeModified(walletId)) { //isto pdoe ser uma flag
+                // concurrent transfer ocurring
+                
+                //verify if valid transaction
+                if (nodeState.getWalletById(walletId).getBalance() < amount) {
+                    //transaction fails for current state
+                    //TODO: want to be optimisic? yes - mandar para o sequenciador, no - abort transaction / VER ESTA DECISAO COM ELES
+                }
+
+                //TODO: force sequencer order to give answer right away
+
+            }
+            else {
+                // transfer without concurrence
+                nodeState.setWalletToBeModified(walletId);
+
+                if (nodeState.getWalletById(walletId).getBalance() < amount) {
+                    
+                }
+                //TODO: update amount ("local amount") - nao preciso porque iso e o caso em que nao ha transferencias concurrentes
+
+                Transaction transaction = nodeState.createTransferTransaction(request);
+                BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+                TransferResponse response = TransferResponse.newBuilder().build(); // neste momento é possivel fazer logo isto porque as nossas respostas vao vazias -> mudar
+                responseObserver.onNext(response);
+                responseObserver.onCompleted();
             }
 
             // Create the transaction
@@ -177,6 +213,145 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             }
             responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
         }
+    }*/
+
+    @Override
+    public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+        String srcWalletId = request.getSrcWalletId();
+        String dstWalletId = request.getDstWalletId();
+        Long amount = request.getValue();
+        
+        if (amount <= 0) {
+            responseObserver.onError(INVALID_ARGUMENT
+                .withDescription("Transfer amount must be positive")
+                .asRuntimeException());
+            return;
+        }
+
+        try {
+            if (debug) {
+                System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
+            }
+
+            // Apply node delay via Context (Metadata)
+            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
+            if (nodeDelay != null && nodeDelay > 0) {
+                Thread.sleep(nodeDelay * 1000L); 
+            }
+
+            // TODO: validar idClient
+
+            // Create the transaction
+            Transaction transaction = nodeState.createTransferTransaction(request);
+
+            if (nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
+                // Transfer is valid for current state
+
+                if (nodeState.walletsCauseConcurrency(srcWalletId, dstWalletId)) {
+                    // Existing concurrent transfers
+
+                    nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
+                    
+                    nodeState.localTransfer(srcWalletId, dstWalletId, amount);
+                    // TODO: adicionar as local transactions
+
+                    Object lock = new Object();
+                    synchronized(lock) {
+                        nodeState.addPendingTransferToBeApplied(transaction, lock);
+                        lock.wait();
+                    }
+
+                    BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+
+                    nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
+
+                    // TODO: ver como fazer isto
+                    PendingTransfer nextTransfer = nodeState.viewNextTransferToBeApplied();
+                    if(nextTransfer!=null && (nextTransfer.transfer().getTransfer().getSrcWalletId().equals(srcWalletId) || 
+                                        nextTransfer.transfer().getTransfer().getDstWalletId().equals(dstWalletId) ||
+                                        nextTransfer.transfer().getTransfer().getSrcWalletId().equals(dstWalletId) ||
+                                        nextTransfer.transfer().getTransfer().getDstWalletId().equals(srcWalletId))) {
+                        synchronized(nextTransfer.lock()) {
+                            nextTransfer.lock().notify();
+                        }
+                    }
+
+                    // TODO: ver se e preciso acrescentar erros 
+                    TransferResponse response = TransferResponse.newBuilder().build();
+                    responseObserver.onNext(response);
+                    responseObserver.onCompleted();
+                }
+                else {
+                    // No concurrent transfers, respond to client right away
+
+                    nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
+                    
+                    nodeState.localTransfer(srcWalletId, dstWalletId, amount);
+                    // TODO: adicionar as local transactions
+
+                    TransferResponse response = TransferResponse.newBuilder().build();
+                    responseObserver.onNext(response);
+                    responseObserver.onCompleted();
+
+                    BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+
+                    nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
+
+                    PendingTransfer nextTransfer = nodeState.viewNextTransferToBeApplied();
+                    if(nextTransfer!=null && (nextTransfer.transfer().getTransfer().getSrcWalletId().equals(srcWalletId) || 
+                                        nextTransfer.transfer().getTransfer().getDstWalletId().equals(dstWalletId) ||
+                                        nextTransfer.transfer().getTransfer().getSrcWalletId().equals(dstWalletId) ||
+                                        nextTransfer.transfer().getTransfer().getDstWalletId().equals(srcWalletId))) {
+                        synchronized(nextTransfer.lock()) {
+                            nextTransfer.lock().notify();
+                        }
+                    }
+
+                }  
+            }
+            else {
+                // Transfer fails for current state due to unsuficient amount
+                // Optimistic solution: resort to total ordering
+
+                nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
+
+                // Send transaction to sequencer
+                BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+
+                nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
+
+                PendingTransfer nextTransfer = nodeState.viewNextTransferToBeApplied();
+                if(nextTransfer!=null && (nextTransfer.transfer().getTransfer().getSrcWalletId().equals(srcWalletId) || 
+                                    nextTransfer.transfer().getTransfer().getDstWalletId().equals(dstWalletId) ||
+                                    nextTransfer.transfer().getTransfer().getSrcWalletId().equals(dstWalletId) ||
+                                    nextTransfer.transfer().getTransfer().getDstWalletId().equals(srcWalletId))) {
+                    synchronized(nextTransfer.lock()) {
+                        nextTransfer.lock().notify();
+                    }
+                }
+
+                int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
+
+                // Wait for this transaction to be executed
+                nodeState.waitForTransactionExecution(transactionSequenceNumber);
+
+                // TODO: acrescentar erro a response
+                TransferResponse response = TransferResponse.newBuilder().build();
+                responseObserver.onNext(response);
+                responseObserver.onCompleted();
+            }
+            
+        } catch (IllegalArgumentException e) {
+            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
+        } catch (InterruptedException e) {
+            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
+        } catch (Exception e) {
+            if (debug) {
+                System.err.println("[DEBUG] Error during transfer: " + e.getMessage());
+                e.printStackTrace();
+            }
+            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
+        }
     }
 
     @Override
@@ -191,7 +366,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Apply node delay via Context (Metadata)
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
             if (nodeDelay != null && nodeDelay > 0) {
-                Thread.sleep(nodeDelay * 1000L); // Lembra-te dos milissegundos!
+                Thread.sleep(nodeDelay * 1000L);
             }
 
             long balance = nodeState.readBalance(walletId);

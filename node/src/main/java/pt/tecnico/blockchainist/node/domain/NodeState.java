@@ -3,8 +3,14 @@ package pt.tecnico.blockchainist.node.domain;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
+import io.grpc.StatusRuntimeException;
 import pt.tecnico.blockchainist.contract.Transaction;
 import pt.tecnico.blockchainist.contract.Block;
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
@@ -16,6 +22,7 @@ public class NodeState {
     private HashMap<String, Wallet> wallets;
     //REVER NECESSIDADE DESTE TRANSACTIONS
     private List<Transaction> transactions;
+    //NAO ESTA A SER USADO
     private HashMap<Integer, Transaction> pendingTransactions;
     private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
     private int nextTransactionToExecute;
@@ -26,6 +33,10 @@ public class NodeState {
     private int nextBlockToExecute;
 
     private ConcurrentHashMap<Integer, Object> threadsWaitingForTransactions;
+
+    private Map<String, Integer> walletsToBeModified;
+    public record PendingTransfer(Transaction transfer, Object lock) {};
+    private BlockingQueue<PendingTransfer> transfersToBeApplied;
 
     public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
@@ -40,12 +51,86 @@ public class NodeState {
         this.blockchain = new ArrayList<>();
 
         threadsWaitingForTransactions = new ConcurrentHashMap<>();
+        walletsToBeModified = new HashMap<>();
+        //TODO: mudar nome para transfers waiting queue
+        transfersToBeApplied = new LinkedBlockingQueue<>();
 
         createWalletInternal("BC","bc", 1000L);
     }
 
+    // TODO: passar a usar este metodo nos casos em que tamos a aceder diretamente a lista
+    public Wallet getWalletById(String walletId) {
+        return wallets.get(walletId);
+    }
+
     public int getNextBlockToExecute() {
         return nextBlockToExecute;
+    }
+
+    public void setWalletToBeModified(String walletId) {
+        walletsToBeModified.merge(walletId, 1, Integer::sum);
+    }
+
+    public void removeWalletToBeModified(String walletId) {
+        walletsToBeModified.merge(walletId, -1, Integer::sum);
+        if (walletsToBeModified.get(walletId) == 0) {
+            walletsToBeModified.remove(walletId);
+        }
+    }
+
+    public boolean walletToBeModified(String walletId) {
+        return walletsToBeModified.containsKey(walletId);
+    }
+
+    // TODO: VERIFICAR SE QUERO FAZER ISTO ASSIM - muar pelo menos o nome disto
+    /*public synchronized boolean walletsCauseConcurrency(String srcWalletId, String dstWalletId) {
+        if (walletToBeModified(srcWalletId) || walletToBeModified(dstWalletId)) {
+            return true;
+        }
+        setWalletToBeModified(srcWalletId);
+        setWalletToBeModified(dstWalletId);
+        return false;
+    }*/
+
+    public synchronized boolean walletsCauseConcurrency(String srcWalletId, String dstWalletId) {
+        return (walletToBeModified(srcWalletId) || walletToBeModified(dstWalletId));
+    }
+
+    public synchronized void registerWalletsToBeModified(String srcWalletId, String dstWalletId) {
+        setWalletToBeModified(srcWalletId);
+        setWalletToBeModified(dstWalletId); 
+    }
+
+    public synchronized void releaseWalletsToBeModified(String srcWalletId, String dstWalletId) {
+        removeWalletToBeModified(srcWalletId);
+        removeWalletToBeModified(dstWalletId);
+    }
+
+    public void addPendingTransferToBeApplied(Transaction transfer, Object lock) {
+        PendingTransfer pendingTransfer = new PendingTransfer(transfer, lock);
+        transfersToBeApplied.add(pendingTransfer);
+    }
+
+    public void removePendingTransferToBeApplied() {
+        transfersToBeApplied.poll();
+    }
+
+    // TODO: ver se vamos precisar disto se nao, remover
+    /*public synchronized PendingTransfer getPendingTransferToBeApplied() {
+        Transaction transfer = transfersToBeApplied.peek().transfer();
+        if (!walletsCauseConcurrency(transfer.getSrcWalletId(), transfer.getDstWalletId())) {
+            // Wallets Id already in walletsToBeModified
+            PendingTransfer pendingTransfer = removePendingTransferToBeApplied();
+            return pendingTransfer;
+        }
+    }*/
+
+    public PendingTransfer viewNextTransferToBeApplied() {
+        return transfersToBeApplied.peek();
+    }
+
+    public boolean existsTransfersToBeApplied() {
+        return this.transfersToBeApplied.isEmpty();
     }
 
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
@@ -69,6 +154,23 @@ public class NodeState {
         return transaction;
     }
 
+    /*public void dispatchTransfersToBeApplied() {
+        // TODO: thread que lida com fila de espera
+        
+        transfersToBeAppliedThread = new Thread(() -> {
+            while(!Thread.currentThread().isInterrupted()) {
+                while (transfersToBeApplied.isEmpty()) {
+                    wait();
+                }
+                Transaction transfer = getTransferToBeApplied();
+                transfer.getReadyToBeApplied().signal();
+            }
+        });
+        requestBlockThread.setDaemon(true);
+        requestBlockThread.start();
+    }*/
+
+    // ESTE METODO NAO ESTA A SER USADO
     public synchronized void addPendingTransaction(Integer sequenceNumber, Transaction transaction) {
         pendingTransactions.put(sequenceNumber, transaction);
         if (debug) {
@@ -156,7 +258,6 @@ public class NodeState {
                 if (debug) {
                     System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
                 }
-                
             } catch (Exception e) {
                 if (debug) {
                     System.err.println("[DEBUG] Transaction " + nextTransactionToExecute + " failed: " + e.getMessage());
@@ -218,6 +319,13 @@ public class NodeState {
             throw new IllegalStateException("Insufficient balance in wallet '" + srcWalletId + "': has " + srcWallet.getBalance() + ", needs " + amount);
         }
         
+        srcWallet.setBalance(srcWallet.getBalance() - amount);
+        dstWallet.setBalance(dstWallet.getBalance() + amount);
+    }
+
+    public void localTransfer(String srcWalletId, String dstWalletId, Long amount) {
+        Wallet srcWallet = wallets.get(srcWalletId);
+        Wallet dstWallet = wallets.get(dstWalletId);
         srcWallet.setBalance(srcWallet.getBalance() - amount);
         dstWallet.setBalance(dstWallet.getBalance() + amount);
     }
