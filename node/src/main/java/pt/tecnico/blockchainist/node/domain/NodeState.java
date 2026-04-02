@@ -20,10 +20,7 @@ import pt.tecnico.blockchainist.contract.TransferRequest;
 public class NodeState {
 
     private HashMap<String, Wallet> wallets;
-    //REVER NECESSIDADE DESTE TRANSACTIONS
     private List<Transaction> transactions;
-    //NAO ESTA A SER USADO
-    private HashMap<Integer, Transaction> pendingTransactions;
     private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
     private int nextTransactionToExecute;
     private boolean debug;
@@ -43,7 +40,6 @@ public class NodeState {
     public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
         this.transactions = new ArrayList<>();
-        this.pendingTransactions = new HashMap<>();
         this.transactionErrors = new HashMap<>();
         this.nextTransactionToExecute = 1;
         this.nextBlockToExecute = 1;
@@ -59,15 +55,6 @@ public class NodeState {
         locallyExecutedTransfers = new HashSet<>();
 
         createWalletInternal("BC","bc", 1000L);
-    }
-
-    public Wallet getWalletById(String walletId) {
-        stateLock.readLock().lock();
-        try {
-            return wallets.get(walletId);
-        } finally {
-            stateLock.readLock().unlock();
-        }
     }
 
     public boolean walletExists(String walletId) {
@@ -166,10 +153,6 @@ public class NodeState {
         return transfersToBeApplied.peek();
     }
 
-    public boolean existsTransfersToBeApplied() {
-        return this.transfersToBeApplied.isEmpty();
-    }
-
     public synchronized void addLocallyExecutedTransfer(String transactionId) {
         this.locallyExecutedTransfers.add(transactionId);
     }
@@ -203,14 +186,6 @@ public class NodeState {
         return transaction;
     }
 
-    // ESTE METODO NAO ESTA A SER USADO
-    public synchronized void addPendingTransaction(Integer sequenceNumber, Transaction transaction) {
-        pendingTransactions.put(sequenceNumber, transaction);
-        if (debug) {
-            System.err.println("[DEBUG] Added transaction with sequence number " + sequenceNumber + " to pending list");
-        }
-    }
-
     public synchronized void addPendingBlock(Integer blockSequenceNumber, Block block) {
         pendingBlocks.put(blockSequenceNumber, block);
         if (debug) {
@@ -235,18 +210,6 @@ public class NodeState {
             }
         } finally {
             stateLock.writeLock().unlock();
-        }
-    }
-
-    //acho que ja nao e preciso
-    public synchronized void oldWaitForTransactionExecution(Integer transactionSequenceNumber) throws Exception {
-        while (nextTransactionToExecute <= transactionSequenceNumber) {
-            wait();
-        }
-        // After execution, check if the transaction failed
-        if (transactionErrors.containsKey(transactionSequenceNumber)) {
-            Exception error = transactionErrors.remove(transactionSequenceNumber);
-            throw error; // Re-throw the exception to the waiting client
         }
     }
 

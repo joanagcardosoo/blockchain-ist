@@ -24,20 +24,46 @@ import static io.grpc.Status.NOT_FOUND;
 
 import static io.grpc.Status.ALREADY_EXISTS;
 import static io.grpc.Status.INTERNAL;
+import static io.grpc.Status.PERMISSION_DENIED;
 import static io.grpc.Status.UNAUTHENTICATED;
+
+import java.util.Set;
 
 public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
     NodeState nodeState;
     String organization;
+    Set<String> allowedUsers;
     NodeSequencerService nodeSequencerService;
     boolean debug;
 
-    public NodeServiceImpl(String organization, NodeSequencerService nodeSequencerService, NodeState nodeState, boolean debug) {
+    public NodeServiceImpl(String organization, Set<String> allowedUsers, NodeSequencerService nodeSequencerService, NodeState nodeState, boolean debug) {
         this.organization = organization;
+        this.allowedUsers = Set.copyOf(allowedUsers);
         this.debug = debug;
         this.nodeState = nodeState;
         this.nodeSequencerService = nodeSequencerService;
+    }
+
+    private boolean isAuthorizedUser(String userId) {
+        return allowedUsers.contains(userId);
+    }
+
+    private boolean denyIfUnauthorizedUser(String userId, String operation, StreamObserver<?> responseObserver) {
+        if (isAuthorizedUser(userId)) {
+            return false;
+        }
+
+        if (debug) {
+            System.err.println("[DEBUG] Rejected " + operation + " from user '" + userId + "' in organization '" + organization + "'");
+        }
+
+        responseObserver.onError(
+            PERMISSION_DENIED
+                .withDescription("User '" + userId + "' does not belong to organization '" + organization + "'")
+                .asRuntimeException()
+        );
+        return true;
     }
 
     public void shutdown() {
@@ -56,6 +82,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             if (debug) {
                 System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
             }
+
+            if (denyIfUnauthorizedUser(request.getUserId(), "CreateWallet", responseObserver)) {
+                return;
+            }
             
             // Apply node delay via Context (Metadata)
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
@@ -72,8 +102,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for CreateWallet").asRuntimeException());
                 return;
             }
-
-            // TODO: validar que a transacao vem de uma wallet do no
 
             // Create the transaction
             Transaction transaction = nodeState.createCreateWalletTransaction(request);
@@ -110,6 +138,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         try {
             if (debug) {
                 System.err.println("[DEBUG] Received createWallet request for user: " + userId + ", wallet: " + walletId);
+            }
+
+            if (denyIfUnauthorizedUser(userId, "DeleteWallet", responseObserver)) {
+                return;
             }
 
             // Apply node delay via Context (Metadata)
@@ -173,13 +205,16 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
             }
 
+            if (denyIfUnauthorizedUser(userId, "Transfer", responseObserver)) {
+                return;
+            }
+
             // Apply node delay via Context (Metadata)
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
             }
 
-            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
             TransferRequest requestWithoutSig = request.toBuilder().clearSignature().build();
             byte[] messageBytes = requestWithoutSig.toByteArray();
             byte[] signature = request.getSignature().toByteArray();
@@ -190,9 +225,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for Transfer").asRuntimeException());
                 return;
             }
-            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
-
-            // TODO: validar idClient
 
             if (!nodeState.walletOwnedByUser(srcWalletId, userId)) {
                 throw new IllegalStateException("User '" + userId + "' does not own source wallet '" + srcWalletId + "'");
@@ -227,7 +259,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
                     nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
 
-                    // TODO: ver como fazer isto
                     PendingTransfer nextTransfer = nodeState.viewNextTransferToBeApplied();
                     if(nextTransfer!=null && (nextTransfer.transfer().getTransfer().getSrcWalletId().equals(srcWalletId) || 
                                         nextTransfer.transfer().getTransfer().getDstWalletId().equals(dstWalletId) ||
@@ -292,7 +323,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 // Wait for this transaction to be executed
                 nodeState.waitForTransactionExecution(transactionSequenceNumber);
 
-                // TODO: acrescentar erro a response
                 TransferResponse response = TransferResponse.newBuilder().build();
                 responseObserver.onNext(response);
                 responseObserver.onCompleted();

@@ -114,6 +114,15 @@ public class CommandProcessor {
             } catch (IllegalArgumentException e) {
                 System.err.println("Error: " + e.getMessage());
                 printUsage();
+            } catch (RuntimeException e) {
+                String message = e.getMessage();
+                if (message == null || message.isBlank()) {
+                    message = "Unexpected client error.";
+                }
+                System.err.println("Error: " + message);
+                if (debug) {
+                    e.printStackTrace(System.err);
+                }
             }
         }
         scanner.close();
