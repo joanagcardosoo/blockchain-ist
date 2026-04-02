@@ -134,6 +134,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
     @Override
     public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+        String userId = request.getSrcUserId();
         String srcWalletId = request.getSrcWalletId();
         String dstWalletId = request.getDstWalletId();
         Long amount = request.getValue();
@@ -152,6 +153,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // TODO: validar idClient
 
+            if (!nodeState.getWalletById(srcWalletId).getUserId().equals(userId)) {
+                throw new IllegalStateException("User '" + userId + "' does not own source wallet '" + srcWalletId + "'");
+            }
+
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
 
@@ -165,6 +170,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                     
                     nodeState.localTransfer(srcWalletId, dstWalletId, amount);
                     nodeState.addLocallyExecutedTransfer(transactionId);
+ 
+                    TransferResponse response = TransferResponse.newBuilder().build();
+                    responseObserver.onNext(response);
+                    responseObserver.onCompleted();
 
                     Object lock = new Object();
                     synchronized(lock) {
@@ -186,11 +195,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                             nextTransfer.lock().notify();
                         }
                     }
-
-                    // TODO: ver se e preciso acrescentar erros 
-                    TransferResponse response = TransferResponse.newBuilder().build();
-                    responseObserver.onNext(response);
-                    responseObserver.onCompleted();
                 }
                 else {
                     // No concurrent transfers, respond to client right away
