@@ -9,6 +9,8 @@ import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerInterceptors;
 
+import java.util.Set;
+
 public class NodeMain {
 
     private static int port;
@@ -48,10 +50,22 @@ public class NodeMain {
         String sequencerHost = args[argOffset + 2].split(":")[0];
         int sequencerPort = Integer.parseInt(args[argOffset + 2].split(":")[1]);
 
+        Set<String> allowedUsers;
+        try {
+            allowedUsers = UserOrganizationRegistry.loadUsersForOrganization(organization);
+            if (allowedUsers.isEmpty()) {
+                System.err.println("No users configured for organization '" + organization + "' in users-organizations.txt");
+                return;
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to load users-organizations.txt: " + e.getMessage());
+            return;
+        }
+
 
         nodeState = new NodeState(debug);
         nodeSequencerService = new NodeSequencerService(sequencerHost, sequencerPort, nodeState, debug);
-        nodeService = new NodeServiceImpl(organization, nodeSequencerService, nodeState, debug);
+        nodeService = new NodeServiceImpl(organization, allowedUsers, nodeSequencerService, nodeState, debug);
 
         // Create a new server to listen on port.
         server = ServerBuilder.forPort(port)

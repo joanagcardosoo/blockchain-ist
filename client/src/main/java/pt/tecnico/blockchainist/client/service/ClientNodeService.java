@@ -52,8 +52,10 @@ public class ClientNodeService {
     private byte[] signRequest(String userId, byte[] messageBytes) {
         try {
             return CryptoUtils.sign(CryptoUtils.getPrivateKey(userId), messageBytes);
+        } catch (RuntimeException e) {
+            throw new RuntimeException(e.getMessage(), e);
         } catch (Exception e) {
-            throw new RuntimeException("Erro ao assinar mensagem para o utilizador " + userId, e);
+            throw new RuntimeException("Could not sign request for user '" + userId + "': " + e.getMessage(), e);
         }
     }
 
