@@ -244,20 +244,20 @@ public class NodeState {
     private void executeTransaction(Transaction transaction) {
         if (transaction.hasCreateWallet()) {
             CreateWalletRequest request = transaction.getCreateWallet();
-            String transactionId = request.getTransactionId();
-            if (transferWasLocallyExecuted(transactionId)) {
-                removeLocallyExecutedTransfer(transactionId);
-            }
-            else {
-                createWalletInternal(request.getUserId(), request.getWalletId());
-            }
+            createWalletInternal(request.getUserId(), request.getWalletId());
         } else if (transaction.hasDeleteWallet()) {
             DeleteWalletRequest request = transaction.getDeleteWallet();
             deleteWalletInternal(request.getUserId(), request.getWalletId());
         } else if (transaction.hasTransfer()) {
             TransferRequest request = transaction.getTransfer();
-            transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
-                           request.getDstWalletId(), request.getValue());
+            String transactionId = request.getTransactionId();
+            if (transferWasLocallyExecuted(transactionId)) {
+                removeLocallyExecutedTransfer(transactionId);
+            }
+            else {
+                transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
+                                request.getDstWalletId(), request.getValue());
+            }
         }
     }
 
