@@ -53,16 +53,22 @@ public class NodeState {
 
         threadsWaitingForTransactions = new ConcurrentHashMap<>();
         walletsToBeModified = new HashMap<>();
-        //TODO: mudar nome para transfers waiting queue
         transfersToBeApplied = new LinkedBlockingQueue<>();
         locallyExecutedTransfers = new HashSet<>();
 
         createWalletInternal("BC","bc", 1000L);
     }
 
-    // TODO: passar a usar este metodo nos casos em que tamos a aceder diretamente a lista
     public Wallet getWalletById(String walletId) {
         return wallets.get(walletId);
+    }
+
+    public boolean walletExists(String walletId) {
+        return getWalletById(walletId) != null;
+    }
+
+    public boolean walletMayBeDeleted(String walletId) {
+        return getWalletById(walletId).walletMayBeDeleted();
     }
 
     public int getNextBlockToExecute() {
@@ -83,16 +89,6 @@ public class NodeState {
     public boolean walletToBeModified(String walletId) {
         return walletsToBeModified.containsKey(walletId);
     }
-
-    // TODO: VERIFICAR SE QUERO FAZER ISTO ASSIM - muar pelo menos o nome disto
-    /*public synchronized boolean walletsCauseConcurrency(String srcWalletId, String dstWalletId) {
-        if (walletToBeModified(srcWalletId) || walletToBeModified(dstWalletId)) {
-            return true;
-        }
-        setWalletToBeModified(srcWalletId);
-        setWalletToBeModified(dstWalletId);
-        return false;
-    }*/
 
     public synchronized boolean walletsCauseConcurrency(String srcWalletId, String dstWalletId) {
         return (walletToBeModified(srcWalletId) || walletToBeModified(dstWalletId));
@@ -116,16 +112,6 @@ public class NodeState {
     public void removePendingTransferToBeApplied() {
         transfersToBeApplied.poll();
     }
-
-    // TODO: ver se vamos precisar disto se nao, remover
-    /*public synchronized PendingTransfer getPendingTransferToBeApplied() {
-        Transaction transfer = transfersToBeApplied.peek().transfer();
-        if (!walletsCauseConcurrency(transfer.getSrcWalletId(), transfer.getDstWalletId())) {
-            // Wallets Id already in walletsToBeModified
-            PendingTransfer pendingTransfer = removePendingTransferToBeApplied();
-            return pendingTransfer;
-        }
-    }*/
 
     public PendingTransfer viewNextTransferToBeApplied() {
         return transfersToBeApplied.peek();
@@ -244,20 +230,20 @@ public class NodeState {
     private void executeTransaction(Transaction transaction) {
         if (transaction.hasCreateWallet()) {
             CreateWalletRequest request = transaction.getCreateWallet();
-            String transactionId = request.getTransactionId();
-            if (transferWasLocallyExecuted(transactionId)) {
-                removeLocallyExecutedTransfer(transactionId);
-            }
-            else {
-                createWalletInternal(request.getUserId(), request.getWalletId());
-            }
+            createWalletInternal(request.getUserId(), request.getWalletId());
         } else if (transaction.hasDeleteWallet()) {
             DeleteWalletRequest request = transaction.getDeleteWallet();
             deleteWalletInternal(request.getUserId(), request.getWalletId());
         } else if (transaction.hasTransfer()) {
             TransferRequest request = transaction.getTransfer();
-            transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
-                           request.getDstWalletId(), request.getValue());
+            String transactionId = request.getTransactionId();
+            if (transferWasLocallyExecuted(transactionId)) {
+                removeLocallyExecutedTransfer(transactionId);
+            }
+            else {
+                transferInternal(request.getSrcUserId(), request.getSrcWalletId(), 
+                                request.getDstWalletId(), request.getValue());
+            }
         }
     }
 

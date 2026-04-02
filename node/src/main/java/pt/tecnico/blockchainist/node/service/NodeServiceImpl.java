@@ -64,7 +64,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 Thread.sleep(nodeDelay * 1000L); 
             }
 
-            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
             CreateWalletRequest requestWithoutSig = request.toBuilder().clearSignature().build();
             byte[] messageBytes = requestWithoutSig.toByteArray();
             byte[] signature = request.getSignature().toByteArray();
@@ -74,7 +73,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for CreateWallet").asRuntimeException());
                 return;
             }
-            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
 
             // TODO: validar que a transacao vem de uma wallet do no
 
@@ -107,18 +105,20 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
     
     @Override
     public void deleteWallet(DeleteWalletRequest request, StreamObserver<DeleteWalletResponse> responseObserver) {
+        String userId = request.getUserId();
+        String walletId = request.getWalletId();
+
         try {
             if (debug) {
-                System.err.println("[DEBUG] Received createWallet request for user: " + request.getUserId() + ", wallet: " + request.getWalletId());
+                System.err.println("[DEBUG] Received createWallet request for user: " + userId + ", wallet: " + walletId);
             }
 
             // Apply node delay via Context (Metadata)
             Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
-            }
-
-            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
+            }  
+          
             DeleteWalletRequest requestWithoutSig = request.toBuilder().clearSignature().build();
             byte[] messageBytes = requestWithoutSig.toByteArray();
             byte[] signature = request.getSignature().toByteArray();
@@ -128,7 +128,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for DeleteWallet").asRuntimeException());
                 return;
             }
-            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
+          
+            if (nodeState.walletExists(walletId)) {
+                nodeState.getWalletById(walletId).setMayBeDeleted();
+            }
 
             // Create the transaction
             Transaction transaction = nodeState.createDeleteWalletTransaction(request);
@@ -158,102 +161,13 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         }
     }
 
-    /*@Override
-    public void oldTransfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
-        String srcWalletId = request.getSrcWalletId();
-        String dstWalletId = request.getDstWalletId();
-        Long amount = request.getValue();
-        
-        if (amount <= 0) {
-            responseObserver.onError(INVALID_ARGUMENT
-                .withDescription("Transfer amount must be positive")
-                .asRuntimeException());
-            return;
-        }
-
-        try {
-            if (debug) {
-                System.err.println("[DEBUG] Received transfer request from " + srcWalletId + " to " + dstWalletId + ", amount: " + amount);
-            }
-
-            // Apply node delay via Context (Metadata)
-            Integer nodeDelay = HeaderServerInterceptor.DELAY_CONTEXT_KEY.get();
-            if (nodeDelay != null && nodeDelay > 0) {
-                Thread.sleep(nodeDelay * 1000L); 
-            }
-
-            // TODO: validate idClient
-
-            String walletId = request.getSrcWalletId();
-
-            if (nodeState.walletToBeModified(walletId)) { //isto pdoe ser uma flag
-                // concurrent transfer ocurring
-                
-                //verify if valid transaction
-                if (nodeState.getWalletById(walletId).getBalance() < amount) {
-                    //transaction fails for current state
-                    //TODO: want to be optimisic? yes - mandar para o sequenciador, no - abort transaction / VER ESTA DECISAO COM ELES
-                }
-
-                //TODO: force sequencer order to give answer right away
-
-            }
-            else {
-                // transfer without concurrence
-                nodeState.setWalletToBeModified(walletId);
-
-                if (nodeState.getWalletById(walletId).getBalance() < amount) {
-                    
-                }
-                //TODO: update amount ("local amount") - nao preciso porque iso e o caso em que nao ha transferencias concurrentes
-
-                Transaction transaction = nodeState.createTransferTransaction(request);
-                BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
-                TransferResponse response = TransferResponse.newBuilder().build(); // neste momento é possivel fazer logo isto porque as nossas respostas vao vazias -> mudar
-                responseObserver.onNext(response);
-                responseObserver.onCompleted();
-            }
-
-            // Create the transaction
-            Transaction transaction = nodeState.createTransferTransaction(request);
-
-            // Send transaction to sequencer
-            BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
-            int transactionSequenceNumber = broadcastResponse.getTransactionSequenceNumber();
-
-            // Wait for this transaction to be executed
-            nodeState.waitForTransactionExecution(transactionSequenceNumber);
-
-            TransferResponse response = TransferResponse.newBuilder().build();
-            responseObserver.onNext(response);
-            responseObserver.onCompleted();
-            
-        } catch (IllegalArgumentException e) {
-            responseObserver.onError(ALREADY_EXISTS.withDescription(e.getMessage()).asRuntimeException());
-        } catch (InterruptedException e) {
-            responseObserver.onError(INTERNAL.withDescription("Interrupted while waiting for transaction execution").asRuntimeException());
-        } catch (Exception e) {
-            if (debug) {
-                System.err.println("[DEBUG] Error during transfer: " + e.getMessage());
-                e.printStackTrace();
-            }
-            responseObserver.onError(INTERNAL.withDescription("Internal error: " + e.getMessage()).asRuntimeException());
-        }
-    }*/
-
     @Override
     public void transfer(TransferRequest request, StreamObserver<TransferResponse> responseObserver) {
+        String userId = request.getSrcUserId();
         String srcWalletId = request.getSrcWalletId();
         String dstWalletId = request.getDstWalletId();
         Long amount = request.getValue();
         String transactionId = request.getTransactionId();
-        
-        if (amount <= 0) {
-            responseObserver.onError(INVALID_ARGUMENT
-                .withDescription("Transfer amount must be positive")
-                .asRuntimeException());
-            return;
-        }
 
         try {
             if (debug) {
@@ -281,10 +195,15 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // TODO: validar idClient
 
+            if (!nodeState.getWalletById(srcWalletId).getUserId().equals(userId)) {
+                throw new IllegalStateException("User '" + userId + "' does not own source wallet '" + srcWalletId + "'");
+            }
+
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
 
-            if (nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
+            if (nodeState.walletExists(srcWalletId) && nodeState.walletExists(dstWalletId) && !nodeState.walletMayBeDeleted(srcWalletId) 
+                    && !nodeState.walletMayBeDeleted(dstWalletId) && nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
                 // Transfer is valid for current state
 
                 if (nodeState.walletsCauseConcurrency(srcWalletId, dstWalletId)) {
@@ -294,6 +213,10 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                     
                     nodeState.localTransfer(srcWalletId, dstWalletId, amount);
                     nodeState.addLocallyExecutedTransfer(transactionId);
+ 
+                    TransferResponse response = TransferResponse.newBuilder().build();
+                    responseObserver.onNext(response);
+                    responseObserver.onCompleted();
 
                     Object lock = new Object();
                     synchronized(lock) {
@@ -315,11 +238,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                             nextTransfer.lock().notify();
                         }
                     }
-
-                    // TODO: ver se e preciso acrescentar erros 
-                    TransferResponse response = TransferResponse.newBuilder().build();
-                    responseObserver.onNext(response);
-                    responseObserver.onCompleted();
                 }
                 else {
                     // No concurrent transfers, respond to client right away
@@ -350,7 +268,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 }  
             }
             else {
-                // Transfer fails for current state due to unsuficient amount
+                // Transfer fails for current state due to non existent wallet or unsuficient amount
                 // Optimistic solution: resort to total ordering
 
                 nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
