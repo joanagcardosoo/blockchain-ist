@@ -37,6 +37,7 @@ public class NodeState {
     private Map<String, Integer> walletsToBeModified;
     public record PendingTransfer(Transaction transfer, Object lock) {};
     private BlockingQueue<PendingTransfer> transfersToBeApplied;
+    private Set<String> locallyExecutedTransfers;
 
     public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
@@ -54,6 +55,7 @@ public class NodeState {
         walletsToBeModified = new HashMap<>();
         //TODO: mudar nome para transfers waiting queue
         transfersToBeApplied = new LinkedBlockingQueue<>();
+        locallyExecutedTransfers = new HashSet<>();
 
         createWalletInternal("BC","bc", 1000L);
     }
@@ -131,6 +133,18 @@ public class NodeState {
 
     public boolean existsTransfersToBeApplied() {
         return this.transfersToBeApplied.isEmpty();
+    }
+
+    public synchronized void addLocallyExecutedTransfer(String transactionId) {
+        this.locallyExecutedTransfers.add(transactionId);
+    }
+
+    public synchronized boolean transferWasLocallyExecuted(String transactionId) {
+        return locallyExecutedTransfers.contains(transactionId);
+    }
+
+    public synchronized void removeLocallyExecutedTransfer(String transactionId) {
+        this.locallyExecutedTransfers.remove(transactionId);
     }
 
     public Transaction createCreateWalletTransaction(CreateWalletRequest request) {
@@ -230,7 +244,13 @@ public class NodeState {
     private void executeTransaction(Transaction transaction) {
         if (transaction.hasCreateWallet()) {
             CreateWalletRequest request = transaction.getCreateWallet();
-            createWalletInternal(request.getUserId(), request.getWalletId());
+            String transactionId = request.getTransactionId();
+            if (transferWasLocallyExecuted(transactionId)) {
+                removeLocallyExecutedTransfer(transactionId);
+            }
+            else {
+                createWalletInternal(request.getUserId(), request.getWalletId());
+            }
         } else if (transaction.hasDeleteWallet()) {
             DeleteWalletRequest request = transaction.getDeleteWallet();
             deleteWalletInternal(request.getUserId(), request.getWalletId());
