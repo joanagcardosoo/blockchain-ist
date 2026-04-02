@@ -220,6 +220,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         String srcWalletId = request.getSrcWalletId();
         String dstWalletId = request.getDstWalletId();
         Long amount = request.getValue();
+        String transactionId = request.getTransactionId();
         
         if (amount <= 0) {
             responseObserver.onError(INVALID_ARGUMENT
@@ -253,7 +254,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                     nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
                     
                     nodeState.localTransfer(srcWalletId, dstWalletId, amount);
-                    // TODO: adicionar as local transactions
+                    nodeState.addLocallyExecutedTransfer(transactionId);
 
                     Object lock = new Object();
                     synchronized(lock) {
@@ -287,7 +288,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                     nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
                     
                     nodeState.localTransfer(srcWalletId, dstWalletId, amount);
-                    // TODO: adicionar as local transactions
+                    nodeState.addLocallyExecutedTransfer(transactionId);
 
                     TransferResponse response = TransferResponse.newBuilder().build();
                     responseObserver.onNext(response);

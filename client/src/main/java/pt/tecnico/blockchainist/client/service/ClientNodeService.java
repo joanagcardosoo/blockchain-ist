@@ -44,11 +44,12 @@ public class ClientNodeService {
         channel.shutdown();
     }
 
-    public CreateWalletResponse createWallet(String userId, String walletId, Integer nodeDelay) {
+    public CreateWalletResponse createWallet(String userId, String walletId, String transactionId, Integer nodeDelay) {
         
         CreateWalletRequest request = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
+            .setTransactionId(transactionId)
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -56,10 +57,11 @@ public class ClientNodeService {
                 .createWallet(request);
     }
 
-    public void createWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<CreateWalletResponse> observer) {
+    public void createWalletNonBlocking(String userId, String walletId, String transactionId, Integer nodeDelay, StreamObserver<CreateWalletResponse> observer) {
         CreateWalletRequest request = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
+            .setTransactionId(transactionId)
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)
@@ -67,11 +69,12 @@ public class ClientNodeService {
                 .createWallet(request, observer);
     }
 
-    public DeleteWalletResponse deleteWallet(String userId, String walletId, Integer nodeDelay) {
+    public DeleteWalletResponse deleteWallet(String userId, String walletId, String transactionId, Integer nodeDelay) {
 
         DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
+            .setTransactionId(transactionId)
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -79,10 +82,11 @@ public class ClientNodeService {
                 .deleteWallet(request);
     }
 
-    public void deleteWalletNonBlocking(String userId, String walletId, Integer nodeDelay, StreamObserver<DeleteWalletResponse> observer) {
+    public void deleteWalletNonBlocking(String userId, String walletId, String transactionId, Integer nodeDelay, StreamObserver<DeleteWalletResponse> observer) {
         DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
+            .setTransactionId(transactionId)
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)
@@ -111,13 +115,14 @@ public class ClientNodeService {
                 .readBalance(request, observer);
     }
 
-    public TransferResponse transfer(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay) {
+    public TransferResponse transfer(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, String transactionId, Integer nodeDelay) {
 
         TransferRequest request = TransferRequest.newBuilder()
             .setSrcUserId(sourceUserId)
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
+            .setTransactionId(transactionId)
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -125,13 +130,14 @@ public class ClientNodeService {
                 .transfer(request);
     }
 
-    public void transferNonBlocking(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, Integer nodeDelay, StreamObserver<TransferResponse> observer) {
+    public void transferNonBlocking(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, String transactionId, Integer nodeDelay, StreamObserver<TransferResponse> observer) {
 
         TransferRequest request = TransferRequest.newBuilder()
             .setSrcUserId(sourceUserId)
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
+            .setTransactionId(transactionId)
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)

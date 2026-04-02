@@ -129,6 +129,8 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
+        String transactionId = userId + String.valueOf(commandNumber);
+
         if (debug) {
             System.err.println("[DEBUG] Sending createWallet request for user: " + userId + ", wallet: " + walletId);
         }
@@ -138,7 +140,7 @@ public class CommandProcessor {
             for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
                 ClientNodeService nodeService = this.nodes.get(currentNode);
                 try {
-                    CreateWalletResponse response = nodeService.createWallet(userId, walletId, nodeDelay);
+                    CreateWalletResponse response = nodeService.createWallet(userId, walletId, transactionId, nodeDelay);
                     System.out.println("OK " + commandNumber + response);
                     return;
                 } catch (StatusRuntimeException e) {
@@ -166,8 +168,10 @@ public class CommandProcessor {
             return;
         }
 
+        String transactionId = userId + String.valueOf(commandNumber);
+
         ClientNodeService nodeService = this.nodes.get(currentNode);
-        nodeService.createWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<CreateWalletResponse>() { 
+        nodeService.createWalletNonBlocking(userId, walletId, transactionId, nodeDelay, new StreamObserver<CreateWalletResponse>() { 
             
             @Override
             public void onNext(CreateWalletResponse response) {
@@ -210,6 +214,8 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[3]);
         Integer nodeDelay = Integer.parseInt(split[4]);
 
+        String transactionId = userId + String.valueOf(commandNumber);
+
         if (debug) {
             System.err.println("[DEBUG] Sending deleteWallet request for user: " + userId + ", wallet: " + walletId);
         }
@@ -219,7 +225,7 @@ public class CommandProcessor {
             for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
                 ClientNodeService nodeService = this.nodes.get(currentNode);
                 try {
-                    DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, nodeDelay);
+                    DeleteWalletResponse response = nodeService.deleteWallet(userId, walletId, transactionId, nodeDelay);
                     System.out.println("OK " + commandNumber + response);
                     return;
                 } catch (StatusRuntimeException e) {
@@ -251,8 +257,10 @@ public class CommandProcessor {
             return;
         }
 
+        String transactionId = userId + String.valueOf(commandNumber);
+
         ClientNodeService nodeService = this.nodes.get(currentNode);
-        nodeService.deleteWalletNonBlocking(userId, walletId, nodeDelay, new StreamObserver<DeleteWalletResponse>() {
+        nodeService.deleteWalletNonBlocking(userId, walletId, transactionId, nodeDelay, new StreamObserver<DeleteWalletResponse>() {
             
             @Override
             public void onNext(DeleteWalletResponse response) {
@@ -335,6 +343,8 @@ public class CommandProcessor {
         Integer nodeIndex = Integer.parseInt(split[5]);
         Integer nodeDelay = Integer.parseInt(split[6]);
 
+        String transactionId = sourceUserId + String.valueOf(commandNumber);
+
         if (debug) {
             System.err.println("[DEBUG] Sending transfer request from " + sourceWalletId + " to " + destinationWalletId + ", amount: " + amount);
         }
@@ -344,7 +354,7 @@ public class CommandProcessor {
             for (int attempt = 0; attempt < this.nodes.size(); attempt++) {
                 ClientNodeService nodeService = this.nodes.get(currentNode);
                 try {
-                    TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay);
+                    TransferResponse response = nodeService.transfer(sourceUserId, sourceWalletId, destinationWalletId, amount, transactionId, nodeDelay);
                     System.out.println("OK " + commandNumber + response);
                     return;
                 } catch (StatusRuntimeException e) {
@@ -376,8 +386,10 @@ public class CommandProcessor {
             return;
         }
 
+        String transactionId = sourceUserId + String.valueOf(commandNumber);
+
         ClientNodeService nodeService = this.nodes.get(currentNode);
-        nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, nodeDelay, new StreamObserver<TransferResponse>() {
+        nodeService.transferNonBlocking(sourceUserId, sourceWalletId, destinationWalletId, amount, transactionId, nodeDelay, new StreamObserver<TransferResponse>() {
             @Override
             public void onNext(TransferResponse response) {
                 System.out.println("\nOK " + commandNumber + response);
