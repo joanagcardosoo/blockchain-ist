@@ -6,6 +6,10 @@ import io.grpc.stub.StreamObserver;
 import io.grpc.Metadata;
 import io.grpc.stub.MetadataUtils;
 import java.util.concurrent.TimeUnit;
+
+import com.google.protobuf.ByteString;
+import pt.tecnico.blockchainist.client.CryptoUtils;
+
 import pt.tecnico.blockchainist.contract.CreateWalletRequest;
 import pt.tecnico.blockchainist.contract.CreateWalletResponse;
 import pt.tecnico.blockchainist.contract.DeleteWalletRequest;
@@ -44,12 +48,26 @@ public class ClientNodeService {
         channel.shutdown();
     }
 
+    // --- FUNÇÃO AUXILIAR PARA ASSINATURA ---
+    private byte[] signRequest(String userId, byte[] messageBytes) {
+        try {
+            return CryptoUtils.sign(CryptoUtils.getPrivateKey(userId), messageBytes);
+        } catch (Exception e) {
+            throw new RuntimeException("Erro ao assinar mensagem para o utilizador " + userId, e);
+        }
+    }
+
     public CreateWalletResponse createWallet(String userId, String walletId, String transactionId, Integer nodeDelay) {
         
-        CreateWalletRequest request = CreateWalletRequest.newBuilder()
+        CreateWalletRequest requestWithoutSig = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(userId, requestWithoutSig.toByteArray());
+        CreateWalletRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -58,10 +76,16 @@ public class ClientNodeService {
     }
 
     public void createWalletNonBlocking(String userId, String walletId, String transactionId, Integer nodeDelay, StreamObserver<CreateWalletResponse> observer) {
-        CreateWalletRequest request = CreateWalletRequest.newBuilder()
+        
+        CreateWalletRequest requestWithoutSig = CreateWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(userId, requestWithoutSig.toByteArray());
+        CreateWalletRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)
@@ -71,10 +95,15 @@ public class ClientNodeService {
 
     public DeleteWalletResponse deleteWallet(String userId, String walletId, String transactionId, Integer nodeDelay) {
 
-        DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
+        DeleteWalletRequest requestWithoutSig = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(userId, requestWithoutSig.toByteArray());
+        DeleteWalletRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -83,10 +112,16 @@ public class ClientNodeService {
     }
 
     public void deleteWalletNonBlocking(String userId, String walletId, String transactionId, Integer nodeDelay, StreamObserver<DeleteWalletResponse> observer) {
-        DeleteWalletRequest request = DeleteWalletRequest.newBuilder()
+        
+        DeleteWalletRequest requestWithoutSig = DeleteWalletRequest.newBuilder()
             .setUserId(userId)
             .setWalletId(walletId)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(userId, requestWithoutSig.toByteArray());
+        DeleteWalletRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)
@@ -106,6 +141,7 @@ public class ClientNodeService {
     }
 
     public void readBalanceNonBlocking(String walletId, Integer nodeDelay, StreamObserver<ReadBalanceResponse> observer) {
+        
         ReadBalanceRequest request = ReadBalanceRequest.newBuilder()
             .setWalletId(walletId)
             .build();
@@ -117,12 +153,17 @@ public class ClientNodeService {
 
     public TransferResponse transfer(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, String transactionId, Integer nodeDelay) {
 
-        TransferRequest request = TransferRequest.newBuilder()
+        TransferRequest requestWithoutSig = TransferRequest.newBuilder()
             .setSrcUserId(sourceUserId)
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(sourceUserId, requestWithoutSig.toByteArray());
+        TransferRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         return attachDelay(blockingStub, nodeDelay)
@@ -132,12 +173,17 @@ public class ClientNodeService {
 
     public void transferNonBlocking(String sourceUserId, String sourceWalletId, String destinationWalletId, Long amount, String transactionId, Integer nodeDelay, StreamObserver<TransferResponse> observer) {
 
-        TransferRequest request = TransferRequest.newBuilder()
+        TransferRequest requestWithoutSig = TransferRequest.newBuilder()
             .setSrcUserId(sourceUserId)
             .setSrcWalletId(sourceWalletId)
             .setDstWalletId(destinationWalletId)
             .setValue(amount)
             .setTransactionId(transactionId)
+            .build();
+
+        byte[] signature = signRequest(sourceUserId, requestWithoutSig.toByteArray());
+        TransferRequest request = requestWithoutSig.toBuilder()
+            .setSignature(ByteString.copyFrom(signature))
             .build();
 
         attachDelay(nonBlockingStub, nodeDelay)

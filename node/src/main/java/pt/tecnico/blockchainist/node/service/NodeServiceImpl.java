@@ -2,6 +2,7 @@ package pt.tecnico.blockchainist.node.service;
 
 import pt.tecnico.blockchainist.node.domain.NodeState;
 import pt.tecnico.blockchainist.node.domain.NodeState.PendingTransfer;
+import pt.tecnico.blockchainist.node.CryptoUtils;
 
 import pt.tecnico.blockchainist.contract.NodeServiceGrpc;
 import pt.tecnico.blockchainist.contract.BroadcastResponse;
@@ -24,6 +25,7 @@ import static io.grpc.Status.NOT_FOUND;
 
 import static io.grpc.Status.ALREADY_EXISTS;
 import static io.grpc.Status.INTERNAL;
+import static io.grpc.Status.UNAUTHENTICATED;
 
 public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
@@ -61,6 +63,18 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
             }
+
+            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
+            CreateWalletRequest requestWithoutSig = request.toBuilder().clearSignature().build();
+            byte[] messageBytes = requestWithoutSig.toByteArray();
+            byte[] signature = request.getSignature().toByteArray();
+            
+            java.security.PublicKey pubKey = CryptoUtils.getPublicKey(request.getUserId());
+            if (!CryptoUtils.verify(pubKey, messageBytes, signature)) {
+                responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for CreateWallet").asRuntimeException());
+                return;
+            }
+            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
 
             // TODO: validar que a transacao vem de uma wallet do no
 
@@ -103,6 +117,18 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
             }
+
+            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
+            DeleteWalletRequest requestWithoutSig = request.toBuilder().clearSignature().build();
+            byte[] messageBytes = requestWithoutSig.toByteArray();
+            byte[] signature = request.getSignature().toByteArray();
+            
+            java.security.PublicKey pubKey = CryptoUtils.getPublicKey(request.getUserId());
+            if (!CryptoUtils.verify(pubKey, messageBytes, signature)) {
+                responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for DeleteWallet").asRuntimeException());
+                return;
+            }
+            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
 
             // Create the transaction
             Transaction transaction = nodeState.createDeleteWalletTransaction(request);
@@ -239,6 +265,19 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             if (nodeDelay != null && nodeDelay > 0) {
                 Thread.sleep(nodeDelay * 1000L); 
             }
+
+            // --- INÍCIO DA VERIFICAÇÃO DE ASSINATURA ---
+            TransferRequest requestWithoutSig = request.toBuilder().clearSignature().build();
+            byte[] messageBytes = requestWithoutSig.toByteArray();
+            byte[] signature = request.getSignature().toByteArray();
+            
+            // Na transferência, quem assina é o utilizador de origem
+            java.security.PublicKey pubKey = CryptoUtils.getPublicKey(request.getSrcUserId());
+            if (!CryptoUtils.verify(pubKey, messageBytes, signature)) {
+                responseObserver.onError(UNAUTHENTICATED.withDescription("Invalid signature for Transfer").asRuntimeException());
+                return;
+            }
+            // --- FIM DA VERIFICAÇÃO DE ASSINATURA ---
 
             // TODO: validar idClient
 
