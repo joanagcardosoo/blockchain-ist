@@ -7,6 +7,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
+import com.google.protobuf.ByteString; 
+import pt.tecnico.blockchainist.sequencer.CryptoUtils;
+
 import pt.tecnico.blockchainist.contract.Transaction;
 import pt.tecnico.blockchainist.contract.Block;
 
@@ -105,22 +108,42 @@ public class BlockchainState {
     }
   
     private void closeCurrentBlock(String reason) {
-        Block closedBlock = Block.newBuilder()
-            .setIndex(nextBlockIndex)
-            .addAllTransactions(currentBlock)
-            .build();
+        try {
+            // 1. Constrói o bloco "limpo" (sem assinatura, mas com o ID de quem vai assinar)
+            Block unsignedBlock = Block.newBuilder()
+                .setIndex(nextBlockIndex)
+                .addAllTransactions(currentBlock)
+                .setSignerId("sequencer") // Dizemos que foi o sequenciador a assinar
+                .build();
 
-        blockchain.add(closedBlock);
+            // 2. Transforma em bytes e vai buscar a chave privada
+            byte[] messageBytes = unsignedBlock.toByteArray();
+            java.security.PrivateKey privKey = CryptoUtils.getPrivateKey("sequencer");
+            
+            // 3. Assina os bytes
+            byte[] signature = CryptoUtils.sign(privKey, messageBytes);
 
-        if (debug) {
-            System.err.println("[DEBUG] Closed block " + nextBlockIndex
-                + " with " + currentBlock.size() + " transaction(s): " + reason);
+            // 4. Constrói o bloco final, juntando a assinatura
+            Block closedBlock = unsignedBlock.toBuilder()
+                .setSignature(ByteString.copyFrom(signature))
+                .build();
+
+            blockchain.add(closedBlock);
+
+            if (debug) {
+                System.err.println("[DEBUG] Closed and SIGNED block " + nextBlockIndex
+                    + " with " + currentBlock.size() + " transaction(s): " + reason);
+            }
+
+            currentBlock = new ArrayList<>();
+            nextBlockIndex++;
+            notifyAll();
+            scheduleBlockTimerLocked();
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Failed to sign block " + nextBlockIndex + ": " + e.getMessage());
+            e.printStackTrace();
         }
-
-        currentBlock = new ArrayList<>();
-        nextBlockIndex++;
-        notifyAll();
-        scheduleBlockTimerLocked();
     }
 
     private void scheduleBlockTimerLocked() {

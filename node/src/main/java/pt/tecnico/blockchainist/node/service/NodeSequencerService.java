@@ -1,6 +1,7 @@
 package pt.tecnico.blockchainist.node.service;
 
 import pt.tecnico.blockchainist.node.domain.NodeState;
+import pt.tecnico.blockchainist.node.CryptoUtils;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -79,11 +80,36 @@ public class NodeSequencerService {
     public void getAndExecuteBlock() {
 
         Block block = deliverBlock().getBlock();
+        
+        // --- INÍCIO DA VERIFICAÇÃO DA ASSINATURA DO BLOCO ---
+        try {
+            Block unsignedBlock = block.toBuilder().clearSignature().build();
+            byte[] messageBytes = unsignedBlock.toByteArray();
+            byte[] signature = block.getSignature().toByteArray();
+            
+            // O signerId será "sequencer", então vai buscar o ficheiro sequencer_pub.der
+            java.security.PublicKey pubKey = CryptoUtils.getPublicKey(block.getSignerId());
+            if (!CryptoUtils.verify(pubKey, messageBytes, signature)) {
+                if (debug) {
+                    System.err.println("[ERROR] Invalid signature for block index " + block.getIndex());
+                }
+                throw Status.UNAUTHENTICATED.withDescription("Invalid block signature from sequencer").asRuntimeException();
+            }
+            if (debug) {
+                System.err.println("[DEBUG] Block " + block.getIndex() + " signature verified successfully!");
+            }
+        } catch (Exception e) {
+            if (debug) {
+                System.err.println("[ERROR] Failed to verify block signature: " + e.getMessage());
+            }
+            throw Status.UNAUTHENTICATED.withDescription("Failed to verify block signature").asRuntimeException();
+        }
+        // --- FIM DA VERIFICAÇÃO DA ASSINATURA DO BLOCO ---
+
         int blockSequenceNumber = block.getIndex();
 
         nodeState.addPendingBlock(blockSequenceNumber, block);
 
-        // execute transactions in ordered blocks and then notifying client threads
         nodeState.executePendingBlocks();
 
     }
