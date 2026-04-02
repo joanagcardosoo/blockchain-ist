@@ -3,6 +3,7 @@ package pt.tecnico.blockchainist.node.domain;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import pt.tecnico.blockchainist.contract.Transaction;
 import pt.tecnico.blockchainist.contract.Block;
@@ -13,6 +14,7 @@ import pt.tecnico.blockchainist.contract.TransferRequest;
 public class NodeState {
 
     private HashMap<String, Wallet> wallets;
+    //REVER NECESSIDADE DESTE TRANSACTIONS
     private List<Transaction> transactions;
     private HashMap<Integer, Transaction> pendingTransactions;
     private HashMap<Integer, Exception> transactionErrors; // Track failed transactions
@@ -22,6 +24,8 @@ public class NodeState {
     private HashMap<Integer, Block> pendingBlocks;
     private List<Block> blockchain;
     private int nextBlockToExecute;
+
+    private ConcurrentHashMap<Integer, Object> threadsWaitingForTransactions;
 
     public NodeState(boolean debug) {
         this.wallets = new HashMap<>();
@@ -34,6 +38,8 @@ public class NodeState {
 
         this.pendingBlocks = new HashMap<>();
         this.blockchain = new ArrayList<>();
+
+        threadsWaitingForTransactions = new ConcurrentHashMap<>();
 
         createWalletInternal("BC","bc", 1000L);
     }
@@ -88,15 +94,31 @@ public class NodeState {
             blockchain.add(block);
             
             nextBlockToExecute++;
-            notifyAll(); // Notify waiting threads
+            //notifyAll(); // Notify waiting threads
         }
     }
 
-    public synchronized void waitForTransactionExecution(Integer transactionSequenceNumber) throws Exception {
+    //acho que ja nao e preciso
+    public synchronized void oldWaitForTransactionExecution(Integer transactionSequenceNumber) throws Exception {
         while (nextTransactionToExecute <= transactionSequenceNumber) {
             wait();
         }
         // After execution, check if the transaction failed
+        if (transactionErrors.containsKey(transactionSequenceNumber)) {
+            Exception error = transactionErrors.remove(transactionSequenceNumber);
+            throw error; // Re-throw the exception to the waiting client
+        }
+    }
+
+    // exchange transaction with the server and wait for its execution
+    public void waitForTransactionExecution(Integer transactionSequenceNumber) throws Exception {
+
+        Object token = new Object();
+        synchronized (token) {
+            threadsWaitingForTransactions.put(transactionSequenceNumber, token);
+            token.wait();
+        }
+
         if (transactionErrors.containsKey(transactionSequenceNumber)) {
             Exception error = transactionErrors.remove(transactionSequenceNumber);
             throw error; // Re-throw the exception to the waiting client
@@ -123,14 +145,30 @@ public class NodeState {
             try {
                 executeTransaction(transaction);
                 transactions.add(transaction);
+
+                Object token = threadsWaitingForTransactions.remove(nextTransactionToExecute);
+                if (token != null) {
+                    synchronized(token) {
+                        token.notify();
+                    }
+                }
+
                 if (debug) {
                     System.err.println("[DEBUG] Applied operation to state: transaction " + nextTransactionToExecute + " executed successfully");
                 }
+                
             } catch (Exception e) {
                 if (debug) {
                     System.err.println("[DEBUG] Transaction " + nextTransactionToExecute + " failed: " + e.getMessage());
                 }
                 transactionErrors.put(nextTransactionToExecute, e);
+
+                Object token = threadsWaitingForTransactions.remove(nextTransactionToExecute);
+                if (token != null) {
+                    synchronized (token) {
+                        token.notify();
+                    }
+                }
             }
             nextTransactionToExecute++;
         }
