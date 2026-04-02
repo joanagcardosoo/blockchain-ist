@@ -138,13 +138,6 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
         String dstWalletId = request.getDstWalletId();
         Long amount = request.getValue();
         String transactionId = request.getTransactionId();
-        
-        if (amount <= 0) {
-            responseObserver.onError(INVALID_ARGUMENT
-                .withDescription("Transfer amount must be positive")
-                .asRuntimeException());
-            return;
-        }
 
         try {
             if (debug) {
@@ -162,7 +155,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             // Create the transaction
             Transaction transaction = nodeState.createTransferTransaction(request);
 
-            if (nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
+            if (nodeState.walletExists(srcWalletId) && nodeState.walletExists(dstWalletId) && nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
                 // Transfer is valid for current state
 
                 if (nodeState.walletsCauseConcurrency(srcWalletId, dstWalletId)) {
@@ -228,7 +221,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 }  
             }
             else {
-                // Transfer fails for current state due to unsuficient amount
+                // Transfer fails for current state due to non existent wallet or unsuficient amount
                 // Optimistic solution: resort to total ordering
 
                 nodeState.registerWalletsToBeModified(srcWalletId, dstWalletId);
