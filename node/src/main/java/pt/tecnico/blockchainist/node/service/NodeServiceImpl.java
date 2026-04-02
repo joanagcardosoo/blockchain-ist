@@ -19,7 +19,6 @@ import pt.tecnico.blockchainist.contract.Transaction;
 
 import io.grpc.stub.StreamObserver;
 
-import static io.grpc.Status.INVALID_ARGUMENT;
 import static io.grpc.Status.NOT_FOUND;
 
 import static io.grpc.Status.ALREADY_EXISTS;
@@ -108,7 +107,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             }
 
             if (nodeState.walletExists(walletId)) {
-                nodeState.getWalletById(walletId).setMayBeDeleted();
+                nodeState.markWalletMayBeDeleted(walletId);
             }
 
             // Create the transaction
@@ -160,7 +159,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
 
             // TODO: validar idClient
 
-            if (!nodeState.getWalletById(srcWalletId).getUserId().equals(userId)) {
+            if (!nodeState.walletOwnedByUser(srcWalletId, userId)) {
                 throw new IllegalStateException("User '" + userId + "' does not own source wallet '" + srcWalletId + "'");
             }
 
@@ -168,7 +167,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
             Transaction transaction = nodeState.createTransferTransaction(request);
 
             if (nodeState.walletExists(srcWalletId) && nodeState.walletExists(dstWalletId) && !nodeState.walletMayBeDeleted(srcWalletId) 
-                    && !nodeState.walletMayBeDeleted(dstWalletId) && nodeState.getWalletById(srcWalletId).getBalance() >= amount) {
+                    && !nodeState.walletMayBeDeleted(dstWalletId) && nodeState.hasSufficientBalance(srcWalletId, amount)) {
                 // Transfer is valid for current state
 
                 if (nodeState.walletsCauseConcurrency(srcWalletId, dstWalletId)) {
@@ -189,7 +188,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                         lock.wait();
                     }
 
-                    BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+                    nodeSequencerService.broadcast(transaction);
 
                     nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
 
@@ -216,7 +215,7 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                     responseObserver.onNext(response);
                     responseObserver.onCompleted();
 
-                    BroadcastResponse broadcastResponse = nodeSequencerService.broadcast(transaction);
+                    nodeSequencerService.broadcast(transaction);
 
                     nodeState.releaseWalletsToBeModified(srcWalletId, dstWalletId);
 
