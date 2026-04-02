@@ -65,6 +65,10 @@ public class NodeState {
         return wallets.get(walletId);
     }
 
+    public boolean walletExists(String walletId) {
+        return getWalletById(walletId) != null;
+    }
+
     public int getNextBlockToExecute() {
         return nextBlockToExecute;
     }
