@@ -73,7 +73,7 @@
 					<mainClass>${mainclass}</mainClass>
 					<arguments>
 						<!-- one argument per node-->
-						<argument>localhost:2001:carvalho</argument>
+						<argument>localhost:2001:OrgA</argument>
 					</arguments>
 				</configuration>
 			</plugin>

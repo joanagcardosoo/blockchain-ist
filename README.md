@@ -1,96 +1,49 @@
 # BlockchainIST
 
-Distributed Systems Project 2026
+A permissioned blockchain prototype for a distributed digital currency, developed for **Distributed Systems at Instituto Superior Técnico (2025/2026)**.
 
-**Group A51**
+Inspired by Hyperledger Fabric, BlockchainIST separates transaction ordering from execution. Clients interact with replicated nodes using gRPC, while a central sequencer orders transactions into blocks. Nodes maintain local copies of the ledger and wallet state.
 
-**Difficulty level: I am Death incarnate!**
+The final implementation combines concurrent request processing, causal ordering for selected transfers, digitally signed transactions and blocks, and organization-based authorization.
 
-### Team Members
+## Features
 
-| Number | Name              | User                                 | Email                                       |
-|--------|-------------------|--------------------------------------|---------------------------------------------|
-| [student ID redacted] | Joana Cardoso     | <https://github.com/joanagcardosoo>  | <[email redacted]>     |
-| [student ID redacted] | Chloé Romão       | <https://github.com/chloeromao>      | <[email redacted]>            |
-| [student ID redacted] | João Carvalho     | <https://github.com/joaoccarvalhoo>  | <[email redacted]> |
+- Wallet creation, deletion, balance queries and transfers.
+- Replicated nodes and block-based transaction ordering.
+- Synchronous and asynchronous gRPC operations.
+- Client-side deadlines and failover, developed in the replication stage.
+- Dynamic node recovery by replaying completed blocks.
+- Optimistic execution of eligible transfers in the final stage.
+- RSA signatures with SHA-256 for transactions and sequencer blocks.
+- Organization-based authorization and wallet ownership checks.
+- Locally generated demonstration keys, excluded from version control.
 
-## Getting Started
+## Architecture and repository guide
 
-The overall system is made up of several modules.
-The definition of messages and services is in _Contract_.
+| Path | Responsibility |
+| --- | --- |
+| `client/` | Interactive terminal, gRPC calls and transaction signing |
+| `node/` | Replicated state, authorization, signature verification, transaction execution and block delivery |
+| `sequencer/` | Central transaction ordering, block formation and signing |
+| `contract/` | Shared Protocol Buffers messages and gRPC service definitions |
+| `tests/` | Input/output regression scenarios and shell test runner |
+| `ReportE2.txt`, `ReportE3.txt` | Historical submission reports |
+| [REPORT.md](REPORT.md) | Technical design, trade-offs and my contributions |
+| [INSTALLATION.md](INSTALLATION.md) | Building, running and testing the prototype |
 
-See the [Project Statement](https://github.com/tecnico-distsys/BlockchainIST-2026) for a complete domain and system description.
+## My Contributions
 
-### Prerequisites
+My work focused on reliable distributed communication, fault tolerance and applied cryptography. See [My Contributions](REPORT.md#7-my-contributions) for a detailed account of my individual work.
 
-The Project is configured with Java 17 (which is only compatible with Maven >= 3.8), but if you want to use Java 11 you
-can too -- just downgrade the version in the POMs.
+## Getting started
 
-To confirm that you have them installed and which versions they are, run in the terminal:
+The project uses Java 17, Maven, gRPC and Protocol Buffers. See [INSTALLATION.md](INSTALLATION.md) for the local setup.
 
-```s
-javac -version
-mvn -version
-```
+The system is an academic prototype, not a production cryptocurrency or a decentralized consensus implementation. Its trust and security boundaries are discussed in [REPORT.md](REPORT.md).
 
-### Installation
+## Project context
 
-To compile and install all modules:
+The [official assignment](https://github.com/tecnico-distsys/BlockchainIST-2026/blob/master/blockchainIST.md) defines three incremental stages of development: basic client-server operation, replicated block ordering, and causal ordering with cryptographic authentication.
 
-```s
-mvn clean install
-```
+Developed collaboratively by **Joana Cardoso, Chloé Romão and João Carvalho**, building on the course's starter code and test materials.
 
-
-## Testing
-
-### Compilation
-
-To compile the project, run on the root folder:
-
-```s
-mvn clean compile
-```
-
-### Running Tests
-
-**Important:** Before running the tests, you must have both the sequencer and node services running.
-
-#### 1. Start the Sequencer
-
-In a terminal, navigate to the sequencer directory and run:
-
-```s
-cd sequencer
-mvn exec:java
-```
-
-#### 2. Start the Node
-
-In another terminal, navigate to the node directory and run:
-
-```s
-cd node
-mvn exec:java
-```
-
-#### 3. Run the Test Suite
-
-Once both services are running, execute the test script on the root folder:
-
-```s
-./tests/run_tests.sh
-```
-
-The test suite includes 20 tests that validate various edge cases and functionality of the blockchain implementation, including:
-- Wallet creation and deletion
-- Balance transfers
-- Authorization checks
-- Error handling for invalid operations
-
-Test results will be displayed in the terminal, showing which tests passed or failed along with client error messages printed on stderr.
-
-## Built With
-
-* [Maven](https://maven.apache.org/) - Build and dependency management tool;
-* [gRPC](https://grpc.io/) - RPC framework.
