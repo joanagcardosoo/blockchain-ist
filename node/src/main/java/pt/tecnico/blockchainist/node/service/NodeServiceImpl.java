@@ -226,6 +226,11 @@ public class NodeServiceImpl extends NodeServiceGrpc.NodeServiceImplBase {
                 return;
             }
 
+            if (amount <= 0) {
+                responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT.withDescription("Amount must be positive").asRuntimeException());
+                return;
+            }
+
             if (!nodeState.walletOwnedByUser(srcWalletId, userId)) {
                 throw new IllegalStateException("User '" + userId + "' does not own source wallet '" + srcWalletId + "'");
             }

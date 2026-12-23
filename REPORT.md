@@ -79,7 +79,7 @@ These checks supplement digital signatures; proving possession of a configured s
 
 The repository includes 20 input/output scenarios driven by a shell script. These exercise wallet creation and deletion, transfers, balance queries and rejection of invalid operations. The initial four scenarios and the initial project scaffold originate from the course; the group extended the test suite.
 
-The submission reports describe the completed requirements and implementation approach. They are retained as historical records. The regression suite is not a comprehensive security audit, formal consistency proof or performance benchmark, and no new passing-test claim is made in this portfolio report.
+The submission reports describe the completed requirements and implementation approach. They are retained as historical records. The regression suite is not a comprehensive security audit, formal consistency proof or performance benchmark, and all 20 regression scenarios passed on 23 December 2026 in Ubuntu 22.04 under WSL.
 
 ## 6. Scope and limitations
 

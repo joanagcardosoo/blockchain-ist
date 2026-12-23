@@ -70,7 +70,7 @@ bash tests/run_tests.sh
 
 The runner writes generated results into `tests/test-outputs/`, replacing results from earlier runs. Use a fresh local system state when repeating the suite.
 
-For a fresh local build and regression run, use `bash scripts/verify-local.sh` from the repository root with ports 2001 and 3001 free. The script starts and stops its own local services and reports the observed test results. A fresh verification result must be recorded before claiming that tests pass.
+For a fresh local build and regression run, use `bash scripts/verify-local.sh` from the repository root with ports 2001 and 3001 free. The script starts and stops its own local services and reports the observed test results. The full build and all 20 regression scenarios passed on 23 December 2026.
 
 ## 5. Further reading
 

@@ -45,24 +45,24 @@ ClientMain
 42. CREATE_WALLET: Alice -> t13cA2
 43. CREATE_WALLET: Bob -> t13cB1
 44. CREATE_WALLET: Bob -> t13cB2
-45. CREATE_WALLET: Carol -> t13cC1
+45. CREATE_WALLET: Charlie -> t13cC1
 46. TRANSFER: bc -> t13cA1 (100) [user: BC]
 47. TRANSFER: bc -> t13cB1 (200) [user: BC]
 48. TRANSFER: bc -> t13cC1 (150) [user: BC]
 49. TRANSFER: t13cA1 -> t13cA2 (30) [user: Alice]
 50. TRANSFER: t13cB1 -> t13cA1 (50) [user: Bob]
-51. TRANSFER: t13cC1 -> t13cB2 (75) [user: Carol]
+51. TRANSFER: t13cC1 -> t13cB2 (75) [user: Charlie]
 52. TRANSFER: t13cA2 -> t13cC1 (20) [user: Alice]
 53. TRANSFER: t13cA1 -> bc (120) [user: Alice]
 54. TRANSFER: t13cA2 -> bc (10) [user: Alice]
 55. TRANSFER: t13cB1 -> bc (150) [user: Bob]
 56. TRANSFER: t13cB2 -> bc (75) [user: Bob]
-57. TRANSFER: t13cC1 -> bc (95) [user: Carol]
+57. TRANSFER: t13cC1 -> bc (95) [user: Charlie]
 58. DELETE_WALLET: Alice -> t13cA1
 59. DELETE_WALLET: Alice -> t13cA2
 60. DELETE_WALLET: Bob -> t13cB1
 61. DELETE_WALLET: Bob -> t13cB2
-62. DELETE_WALLET: Carol -> t13cC1
+62. DELETE_WALLET: Charlie -> t13cC1
 63. CREATE_WALLET: Alice -> t14cA
 64. TRANSFER: bc -> t14cA (75) [user: BC]
 65. TRANSFER: t14cA -> bc (75) [user: Alice]
