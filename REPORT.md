@@ -1,4 +1,4 @@
-# BlockchainIST — Technical report
+# BlockchainIST - Technical report
 
 ## 1. Context and objective
 
